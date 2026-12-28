@@ -34,3 +34,10 @@
 #define A_극한크기 1.199f
 #define A_화살촉 .265f
 #define A_바여백 .092f
+// 고른 간격: 획의 끝에서 끝까지의 틈
+#define A_연산자틈 .28f
+#define A_관계틈 .36f
+#define A_연산자틈첨자 .27f
+#define A_관계틈첨자 .30f
+#define A_괄호틈 .10f
+#define A_홀로 .06f

@@ -4,6 +4,7 @@ enum{K_ORD,K_DIGIT,K_BIN,K_REL,K_OPEN,K_CLOSE,K_COMMA,K_PRIME,K_SYM,K_BIG,K_INT,
 #include "표.h"
 #include "조정.h"
 #include "기호.h"
+#include "잉크.h"
 typedef struct{int g;float x,y,sx,sy,sk,w,h;}Prim;           // g=0: 줄(w,h)
 typedef struct{unsigned char kind,scr,cap,isfunc,islim,low,lean;float w,up,dn,sup,sub,room;int p0,p1;}It;
 #define MAXP 20000
@@ -85,8 +86,50 @@ static It row(int l,int stop);
 static It item(int l);
 static It operand(int l);
 static void push(It a){if(ns<MAXI)ST[ns++]=a;}
+// ---- 고른 간격 (air) ---- 글자 칸이 아니라 획의 끝에서 재어 앞뒤를 같게 띄운다
+static const Ink*ink(int u){int a=0,b=NINK-1;while(a<=b){int m=(a+b)/2;if(INK[m].u==u)return INK+m;if(INK[m].u<u)a=m+1;else b=m-1;}return 0;}
+static void bear(It*c,float*lo,float*hi){          // 칸의 왼쪽 끝과 오른쪽 끝에서 획까지의 빈 폭. 넘치면 음수
+  float a=1e9f,b=-1e9f;
+  for(int i=c->p0;i<c->p1;i++){Prim*p=&P[i];float x0=p->x,x1=p->x+p->w;
+    if(p->g>0){const Ink*k=ink(p->g);x0=p->x+(k?k->x0:40)*1.1f*p->sx;x1=p->x+(k?k->x1:p->g>=0x2e80?830:460)*1.1f*p->sx;}
+    if(x0<a)a=x0;if(x1>b)b=x1;}
+  if(a>b)a=b=0,*lo=*hi=0;else *lo=a,*hi=c->w-b;}
+static int isdots(int g){return g==0x22ef||g==0xe053||(g>=0x22ee&&g<=0x22f1);}
+static int oper(It*c){                            // 0 아님, 1 이항 연산자, 2 관계 기호와 화살표
+  if(c->kind!=K_BIN&&c->kind!=K_REL&&c->kind!=K_SYM)return 0;
+  if(c->p1<=c->p0)return 0;
+  if(c->p1>c->p0+1)return c->kind==K_BIN?1:c->kind==K_REL&&!isdots(P[c->p0].g)?2:0;
+  int g=P[c->p0].g;if(isdots(g)||(g>=0x25a0&&g<0x2700))return 0;
+  if(g>=0xe000)return c->kind==K_BIN?1:c->kind==K_REL?2:0;
+  if((g>=0x2190&&g<0x2200)||(g>=0x27f0&&g<0x2800)||g==0x22a5||g==0x27c2)return 2;
+  const Uni*v=uni(g);return v&&(v->k==1||v->k==2)?v->k:c->kind==K_BIN?1:c->kind==K_REL?2:0;}
+static int isgap(It*c){return c->kind==K_THIN||c->kind==K_SPACE||c->kind==K_SWITCH;}
+static void snug(It*r){                           // 홀로 쓰는 기호(△, ∠, ∞, °)의 칸을 획에 맞춘다
+  if(!air||r->kind==K_REL||oper(r)||r->p1!=r->p0+1)return;
+  int g=P[r->p0].g;if(g!=0xe0c8&&(g<0x2190||g>=0x2c00)||isdots(g))return;
+  float lo,hi,m=A_홀로*EM*P[r->p0].sx;bear(r,&lo,&hi);P[r->p0].x+=m-lo;r->w+=2*m-lo-hi;}
+static int ismark(It*c){return c&&c->p1==c->p0+1&&(P[c->p0].g==0x25cb||P[c->p0].g==0xd7);}   // ○, ×
+static float BL[MAXI],BH[MAXI];                    // 줄에 놓인 덩이마다 bear로 잰 값. 덩이를 옮기기 전에 잰다
+static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연산자나 괄호이면 앞뒤 간격을 고쳐 정한다
+  It*c=a+i,*b=i?c-1:0,*d=i+1<n?c+1:0;float u=EM*SC[lv(l)],lo=BL[i],hi=BH[i];int o=oper(c),bo=b?oper(b):0,dn=d?oper(d):0;
+  if(o==1&&(ismark(b)||ismark(d))&&P[c->p0].g==0xd7){     // ○×○처럼 늘어놓은 표시
+    *left=b&&b->kind!=K_OPEN&&b->kind!=K_COMMA?2*A_홀로*u-lo-BH[i-1]:0;*right=d&&ismark(d)&&P[d->p0].g!=0xd7?2*A_홀로*u-hi-BL[i+1]:0;return;}
+  if(o){
+    int arrow=l&&P[c->p0].g>=0x2190&&P[c->p0].g<0x2200;   // lim 밑의 x→0은 붙여 쓴다
+    if(arrow)return;
+    float G=(o==1?(l?A_연산자틈첨자:A_연산자틈):(l?A_관계틈첨자:A_관계틈))*u;
+    int two=b&&!bo&&b->kind!=K_OPEN&&b->kind!=K_COMMA;                // 앞에 항이 있다
+    if(two)*left=G-lo-(isgap(b)?0:BH[i-1])+(!l&&o==1&&b->kind==K_SYM&&P[b->p0].g==0xe04d?.125f*u:0);   // { y | -1 < y }의 세로줄 뒤
+    if(d&&d->kind!=K_CLOSE&&d->kind!=K_COMMA&&(two||o==2)&&!(o==2&&dn==2))*right=G-hi-(isgap(d)?0:BL[i+1]);
+    return;}
+  if(bo&&c->kind!=K_COMMA)*left=0;                                 // 연산자가 이미 띄웠다
+  if(dn&&c->kind!=K_COMMA)*right=0;
+  if(c->kind==K_OPEN&&d&&!isgap(d)&&d->kind!=K_CLOSE)*right=A_괄호틈*u-hi-BL[i+1];
+  if(c->kind==K_CLOSE&&b&&!isgap(b)&&b->kind!=K_OPEN&&!bo)*left=A_괄호틈*u-lo-BH[i-1];
+}
 static float jw(It*a,int n,int l){                // 이웃 사이 간격 (한/글 규칙)
   float u=unit(l),pb=.14f*u,pr=l?.14f*EM:.21f*u,gap=.07f*(l==0?EM:l==1?700:500),t=0;if(l==0){pb=154;pr=231;gap=77;}
+  if(air)for(int i=0;i<n;i++)bear(a+i,BL+i,BH+i);
   for(int i=0;i<n;i++){It*c=a+i,*b=i?a+i-1:0,*d=i+1<n?a+i+1:0;float left=0,right=0;
     if(c->kind==K_BIN||c->kind==K_REL){float p=c->kind==K_BIN?pb:pr;
       if(b&&b->kind!=K_BIN&&b->kind!=K_REL&&b->kind!=K_OPEN&&b->kind!=K_COMMA&&b->kind!=K_SWITCH){
@@ -108,6 +151,7 @@ static float jw(It*a,int n,int l){                // 이웃 사이 간격 (한/�
       else if(c->kind==K_LIM&&d&&(d->kind==K_ORD||d->kind==K_DIGIT||d->kind==K_FUNC))right=h;
       if(c->kind==K_LIM&&c->lean==2){if(nb)left=pr;if(d)right=pr+h;}
       if(b&&b->lean==1&&b->kind==K_STRUCT&&left<1&&c->kind!=K_CLOSE&&c->kind!=K_COMMA)left=h;}
+    if(air)even(a,i,n,l,&left,&right);
     t+=left;mv(c,t,0);t+=c->w+right;}
   return t;}
 static It joined(int s0,int p0,int l,int k){
@@ -330,7 +374,7 @@ static It item0(int l){
     r.up=y+.6f*u+a.up;if(two)r.dn=.78f*u-y+b.dn;return r;}
   {static const char*const M[]={"matrix","pmatrix","bmatrix","dmatrix","vmatrix","Bmatrix","cases","pile","lpile","rpile","eqalign","lmatrix","rmatrix",0};
    for(int m=0;M[m];m++)if(T(i,M[m])){if(!T(pos,"{"))return mk(K_GROUP,0,l);pos++;
-     int al3=m==6?0:m==7?5:m==8?4:m==9?6:m==10?3:m==11?0:m==12?2:1;It t=table(l,al3,air&&(m<6||m>10)?.45f:A_경우열);t.p0=p0;
+     int al3=m==6?0:m==7?5:m==8?4:m==9?6:m==10?3:m==11?0:m==12?2:1;It t=table(l,al3,air&&(m<6||m>10)?.45f:air&&m==10?.26f:A_경우열);t.p0=p0;
      static const char O[]=".([||{{......",Cc[]=".)]||}.......";if(O[m]=='.')return t;return fence(O[m],t,Cc[m],l);}}
   if(T(i,"lfloor")||T(i,"rfloor")||T(i,"lceil")||T(i,"rceil")||T(i,"langle")||T(i,"rangle")||T(i,"||")||T(i,"VERT")){It r=mk(K_STRUCT,0,l);r.w=delim(dcode(i,0),0,r.up,r.dn,l,0);r.p1=np;return r;}
   if(isfun(S+TK[i],TL[i])&&TL[i]>1){It r=text(i,l);r.kind=K_FUNC;return r;}
@@ -343,7 +387,7 @@ static It item0(int l){
     if(c==6||c==7){float q=c==7?1.5f:1.35f;It r=mk(c==7?K_INT:K_BIG,a*q,l);float h=(c==7?2050:1462.5f)*k;r.up=mid(l)+h/2;r.dn=h-r.up;put(u,0,mid(l)-.25f*q*EM*k,q*k,q*k);r.p1=np;return r;}
     It r=mk(c==1?K_BIN:c==2?K_REL:c==4?K_OPEN:c==5?K_CLOSE:c==3?K_SYM:K_ORD,a,l);Prim*p=put(u,0,0,z,z);if(bold)p->w=1;r.p1=np;return r;}
   It r=mk(K_ORD,u>=0x2e80?1050*SC[lv(l)]:525*SC[lv(l)],l);put(u,0,0,DRAW[lv(l)],DRAW[lv(l)]);r.p1=np;return r;}
-static It item(int l){int p0=np;if(++depth>200){pos=nt;depth--;return mk(K_GROUP,0,l);}It r=item0(l);depth--;r.p0=p0;r.p1=np;return r;}
+static It item(int l){int p0=np;if(++depth>200){pos=nt;depth--;return mk(K_GROUP,0,l);}It r=item0(l);depth--;r.p0=p0;r.p1=np;snug(&r);return r;}
 static int stopat(int st){st&=255;return pos>=nt||(st=='}'&&T(pos,"}"))||(st=='R'&&Tci(pos,"right"))||(st=='&'&&(T(pos,"&")||T(pos,"#")||T(pos,"}")));}
 static It row(int l,int st){
   int s0=ns,p0=np;
