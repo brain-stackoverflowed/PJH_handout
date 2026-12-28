@@ -7,7 +7,7 @@
   let a = cells.pos().map(x => get_fill(x).at(1))
   make_block(slot: "wide", context {
     chk_rule(a.len() < 2 or a.len() > 4, "관계 박스는 2~4개입니다")
-    let prose = a.enumerate().map(((i, x)) => box(height: 9mm, inset: (x: len_in), stroke: none, fill: if fills.at(i) { clr_fill }, { place(top + left, dx: -len_in + thk_box / 2, dy: thk_box / 2, rect(width: measure(x).width + 6mm - thk_box, height: 9mm - thk_box, stroke: thk_box + clr_line)); align(horizon, x) }))
+    let prose = a.enumerate().map(((i, x)) => box(height: 9mm, inset: (x: len_in), stroke: none, fill: if fills.at(i) { clr_fill }, { place(top + left, dx: -len_in, draw_frame(measure(x).width + len_in * 2, 9mm, clr_line)); align(horizon, x) }))
     let whole = grid(columns: a.len() * 2 - 1, align: horizon, ..prose.intersperse(box(width: len_unit, align(center, text(fill: clr_sub, sign)))))
     let is_over = measure(whole).width > len_body + 0.1mm
     chk_rule(is_over, "관계 박스가 본문 폭 120mm를 넘습니다. 글을 줄이거나 #diag_flow를 쓰세요")
@@ -24,7 +24,7 @@
     // 글은 본문 시작선에, 세로줄은 글에서 2mm 왼쪽에. 본문이 판면 끝에서 시작하면 한 눈금 들인다
     let indent = if s.body_x < len_unit { len_unit } else { 0mm }
     let cells = a.enumerate().map(((i, x)) => {
-      let name = text(weight: 700, fill: s.ink, x.term)
+      let name = text_key(x.term)
       let is_last = i == a.len() - 1
       let w = if is_last { len_body - indent - wid * i } else { wid }
       grid.cell(stroke: none, box(width: w, {

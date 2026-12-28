@@ -6,7 +6,7 @@
 #import "text.typ": *
 #import "layout.typ": *
 
-#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, body) = {
+#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
   let font_val = get_font(mathfont)
   let sheet = paper_table.at(paper, default: none)
   if sheet == none { panic("paper는 A4, B5, A5 가운데 하나입니다") }
@@ -29,6 +29,8 @@
       let p = here().page()
       let names = query(heading).filter(h => h.location().page() == p and h.outlined)
       let names = if names.any(h => h.level == 2) { names.filter(h => h.level == 2) } else { names }
+      // 새 소주제가 없는 쪽에는 이어지는 소주제를 적는다
+      if names.len() == 0 { let past = query(heading.where(level: 2, outlined: true)).filter(h => h.location().page() < p); if past.len() > 0 { names = (past.last(),) } }
       let info = text_small(names.map(h => fmt_oneline(get_parts(h.body).filter(x => not is_mark(x)).join())).join(" · "))
       let num = text(..fmt_line(9.5pt), fill: clr_sub)[#p/#counter(page).final().at(0)]
       place(bottom + left, dx: margin_x, dy: -20mm, box(width: page_w, if calc.odd(p) { info; h(1fr); num } else { num; h(1fr); info }))
@@ -38,11 +40,13 @@
   // 줄바꿈은 어절 단위. 수식 뒤의 조사도 떼지 않는다
   // 본문 속 숫자는 수식과 같은 서체. 제목과 라벨(굵은 글자), 찾아가는 번호는 그대로 둔다
   if digits not in ("math", "body") { panic("digits는 math, body 가운데 하나입니다") }
-  show regex("[0-9]+-[0-9]+|[0-9]+([.,][0-9]+)*"): it => context if digits == "math" and not it.text.contains("-") and text.region == "KR" and text.weight in (400, "regular") and text.font != lower(font_src) { set_digit(font_val, it) } else { it }
-  show regex("[^\u{2060}\n]*[가-힣][^\u{2060}\n]*"): it => fmt_glue(it.text)
-  show strong: it => { text(weight: 700, it.body); sym.wj }
+  show regex("[0-9]+-[0-9]+|[0-9]+([.,][0-9]+)*"): it => context if digits == "math" and not it.text.contains("-") and text.region == "KR" and text.weight in (400, "regular") and text.font != lower(font_src) { st_eq.update(false); set_digit(font_val, it) } else { st_eq.update(false); it }
+  show regex("[^\u{2060}\n]*[가-힣][^\u{2060}\n]*"): it => fmt_glue(it.text, num: digits == "math")
+  // 수식 뒤에는 len_eq만큼 틈을 두고, 문장 부호가 바로 붙으면 그 틈을 거둔다
+  show regex("^[,.:;!?)\]]"): it => context { if st_eq.get() { sym.wj; h(-len_eq) }; st_eq.update(false); it }
+  show strong: it => { st_eq.update(false); text(weight: 700, it.body); sym.wj }
   show: set_math.with(font_val)
-  show math.equation.where(block: false): it => it + sym.wj
+  show math.equation.where(block: false): it => { it; sym.wj; box(width: len_eq); sym.wj; st_eq.update(true) }
   show heading.where(level: 1): show_h1
   show heading.where(level: 2): show_h2
   show heading: it => if it.level > 3 { panic("제목은 =, ==, ===까지 씁니다") } else { it }
@@ -65,7 +69,7 @@
   show footnote.entry: set text(..fmt_line(8pt, lead: 4.5mm), fill: clr_sub)
   show link: set text(fill: ink)
   st_conf.update(s)
-  build(body)
+  build(new_page: new_page, body)
 }
 #let page_cover(num, title, desc) = { metadata((pjh: "page")); context {
   let s = st_conf.get()

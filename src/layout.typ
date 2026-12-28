@@ -50,7 +50,8 @@
   }
 }
 // 원고를 읽어 덩어리로 묶고, 덩어리 사이의 간격을 정한다
-#let build(body) = {
+//   new_page: true면 단원(=)을 새 쪽에서 시작한다
+#let build(new_page: false, body) = {
   let kind(x) = {
     let x = get_core(x)
     let f = x.func()
@@ -80,6 +81,7 @@
     // 글 바로 뒤의 항목은 3mm로 붙는다
     let read_at(j) = if next_kind(j) == "h3" and next_kind(j + 1) in ("text", "enum", "terms", "list") { let (r, n) = read_at(j + 1); (prose({ groups.at(j).at(1); r }), n + 1) } else if next_kind(j) == "text" and next_kind(j + 1) in ("enum", "list") { (prose({ groups.at(j).at(1); parbreak(); groups.at(j + 1).at(1) }), 2) } else { (groups.at(j).at(1), 1) }
     if k == "title" {
+      if new_page and get_core(b).depth == 1 { pagebreak(weak: true) }
       let gap_up = if get_core(b).depth == 2 and prev == "unit" { len_gap } else { len_sect }
       let takes = if get_core(b).depth == 1 { ("text",) } else { ("text", "h3", "enum", "terms", "list", "body") }
       if next_kind(i + 1) in takes { let (r, n) = read_at(i + 1); make_head(gap_up, b, r); i += 1 + n; prev = "text" }
@@ -115,6 +117,14 @@
 }
 // 항목 속에 다시 목록이 오면 사이를 벌리지 않는다
 #let fmt_item(b) = if get_parts(b).any(x => x.func() in (list.item, enum.item)) { set par(spacing: 0pt); b } else { b }
+// 번호와 글. 글뿐이면 한 문단으로 놓아 분수로 줄이 커져도 번호가 첫 글줄에 맞는다
+#let ctx = (context none).func()
+#let is_inline(b) = get_parts(get_core(b)).all(x => {
+  let y = get_core(x)
+  if y != x or y.func() == seq { get_slot(y) == none and is_inline(y) }
+  else { y.func() in (text, math.equation, strong, emph, linebreak, smartquote, h, box, link, ctx, footnote) or y == [ ] }
+})
+#let make_item(wid, num, b) = if is_inline(b) { par(hanging-indent: wid, { box(width: wid, num); b }) } else { grid(columns: (wid, 1fr), num, fmt_item(b)) }
 #let show_enum(it, start: 1) = {
   let n = if it.start == auto { start } else { it.start }
   let all_eq = it.children.all(x => is_eq(x.body))
@@ -128,7 +138,7 @@
       make_eqrow(mark_n, eq)
       if glued != none { block(above: 0pt, below: 0pt, pad(left: len_unit, glued)) }
     } else {
-      block(above: 0pt, below: 0pt, breakable: false, grid(columns: (len_unit, 1fr), mark_n, fmt_item(x.body)))
+      block(above: 0pt, below: 0pt, breakable: false, make_item(len_unit, mark_n, x.body))
     }
   }
 }
@@ -139,7 +149,19 @@
 #let show_terms(it, start: 1, sep: true) = {
   for (i, x) in it.children.enumerate() {
     if i > 0 and sep { draw_sep }
-    make_row(12mm, (75mm, len_unit, 1fr), grid(columns: (len_unit, 1fr), align: horizon, numbering("①", start + i), set_bigeq(x.term)), [], text_small(x.description))
+    context {
+      let eq = set_bigeq(x.term)
+      // 나눌 수 없는 식이 75mm를 넘으면 그만큼 넓히고, 근거를 놓을 자리가 모자라면 식 아래에 놓는다
+      let need = calc.max(0mm, ..get_parts(eq).filter(y => y.func() == math.equation).map(y => measure(y).width.to-absolute())) + len_unit
+      let wid = calc.max(75mm, calc.ceil(need / len_unit) * len_unit)
+      let why = text_small(x.description)
+      // 두 줄이 넘는 글은 분수끼리 닿지 않게 줄과 위아래를 1mm씩 벌린다
+      let is_multi = measure(block(width: wid - len_unit, eq)).height > 10.5mm and not is_eq(x.term)
+      let is_tall = measure(block(width: len_body - wid - len_unit, why)).height > 12mm
+      let cell(b) = grid(columns: (len_unit, 1fr), align: horizon, numbering("①", start + i), if is_multi { set par(leading: 1mm); pad(y: 1mm, b) } else { b })
+      if wid <= 80mm { make_row(12mm, (wid, len_unit, 1fr), cell(eq), [], if is_tall { pad(y: 1mm, why) } else { why }) }
+      else { make_row(12mm, (1fr,), cell({ eq; if x.description != [] { linebreak(); why } })) }
+    }
   }
 }
 

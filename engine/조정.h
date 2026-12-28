@@ -34,3 +34,28 @@
 #define A_극한크기 1.199f
 #define A_화살촉 .265f
 #define A_바여백 .092f
+// 고른 간격: 획의 끝에서 끝까지의 틈
+#define A_연산자틈 .30f
+#define A_관계틈 .36f
+#define A_연산자틈첨자 .14f
+#define A_관계틈첨자 .17f
+#define A_괄호틈 .10f
+#define A_홀로 .06f
+#define A_화살표틈첨자 .12f
+// 읽기 좋은 크기와 자리
+#define A_근호첨자크기 .54f
+#define A_근호첨자문자 .66f                         // n, m은 키가 작아 숫자보다 크게 쓴다
+#define A_근호첨자높이 .60f                         // 꺾인 끝에서 첨자 윗끝까지의 한도
+#define A_근호첨자벽 .11f
+#define A_근호앞 .06f
+#define A_둘째첨자 .50f
+#define A_셋째첨자 .42f
+#define A_프라임크기 1.25f
+#define A_프라임높이 -.13f
+#define A_함수틈 .17f
+#define A_큰기호틈 .17f
+#define A_근호첨자앞 .18f                          // 2∛5가 2의 세제곱으로 보이지 않게
+#define A_막대틈 .14f
+#define A_프라임틈 .03f
+#define A_프라임틈높은글자 .10f
+#define A_부호틈 .09f
