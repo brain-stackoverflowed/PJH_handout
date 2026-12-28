@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.4.0\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.4.0/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.4.0/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.5.0\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.5.0/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.5.0/` |
 
 ```typ
-#import "@local/pjh-handout:4.4.0": *
+#import "@local/pjh-handout:4.5.0": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 
@@ -1972,7 +1972,7 @@ flowchart RL
 | 문서 | `pjh_hdout.typ` `pjh_note.typ` | 박스 라벨, 문서별 기본값 | 화면에 그리는 코드 |
 | 공통 | `pjh.typ` | 외부에 공개할 명령어 목록 | 특정 과목이나 용도에만 쓰는 기능 |
 | 컴포넌트 | `src/page` `comp` `diag` `tabl` | 컴포넌트를 그리는 코드 | 새로운 길이, 색, 굵기 값. 둘 이상이 쓰는 모양은 `src/text`에 한 번만 정의 |
-| 과목별 그림 | `src/draw` `stat` | 좌표 그림, 확률과 통계의 기호와 표. 원고에서 따로 불러옴 | 한 원고에서만 쓰는 함수 |
+| 과목별 그림 | `src/draw` `stat` | 좌표 그림, 확률과 통계의 기호와 표. 원고에서 따로 불러옴. `diag_plot`도 `src/draw`로 그림 | 한 원고에서만 쓰는 함수 |
 | 배치 | `src/layout` `text` | 줄, 간격, 번호, 회색 배경 처리 | 특정 컴포넌트의 이름 |
 | 설정값 | `src/tokens` `fonts` `config` | 길이, 색, 굵기, 글꼴 | 화면에 그리는 코드 |
 | 엔진 | `src/hwpeq` `engine/` | 수식 조판 | 유인물에 관한 기능 |
