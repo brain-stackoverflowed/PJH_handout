@@ -1,4 +1,4 @@
-// PJH 유인물 v4.4 - pjh.typ의 자식
+// PJH 유인물 v4.5 - pjh.typ의 자식
 //   #import "/pjh_hdout.typ": *
 //   #show: page_hdout.with(subject: "대수", unit: "1. 지수함수와 로그함수")
 //

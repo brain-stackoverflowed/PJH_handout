@@ -1,6 +1,7 @@
 // diag_: 관계, 흐름, 트리, 그래프
 #import "tokens.typ": *
 #import "text.typ": *
+#import "draw.typ"
 
 #let diag_rel(sign: "→", ..cells) = {
   let fills = cells.pos().map(x => get_fill(x).at(0))
@@ -117,30 +118,22 @@
   })
 }
 // ── 그래프 ──
-// 식을 주면 규격대로 그린다. 배율은 1눈금의 mm
+// 식을 주면 규격(55 × 51mm)대로 그린다. 축, 곡선, 점은 src/draw.typ의 것을 쓴다
+//   scale 1눈금의 mm   origin 왼쪽 위에서 원점까지의 mm   hlines ((높이, 글), ..)   drops ((x값, 글), ..)   points (x값, ..)
 #let diag_plot(fn, x: (-1.6, 1.6), scale: (10.2, 2.9), origin: (21, 24), label: none, caption: none, hlines: (), drops: (), points: ()) = {
-  let (sx, sy) = scale; let (cx, cy) = origin
-  let X(a) = (cx + a * sx) * 1mm; let Y(b) = (cy - b * sy) * 1mm
-  let mark(dx, dy, txt, algn: left) = place(top + left, dx: dx, dy: dy - 2mm, if algn == center { place(center + top, dx: 0mm, box(width: 0pt, align(center, box(txt)))) } else { box(txt) })
-  block(width: 55mm, height: 51mm, above: 0pt, below: 0pt, {
-    set text(..fmt_line(8pt, lead: 4mm))
-    let seg(a, b, clr: clr_aux, w: thk_box, dash: none) = place(top + left, line(start: a, end: b, stroke: (paint: clr, thickness: w, dash: dash)))
-    for (b, txt) in hlines { seg((0mm, Y(b)), (55mm, Y(b))); place(top + right, dy: Y(b) - 4.4mm, txt) }
-    seg((0mm, cy * 1mm), (53.5mm, cy * 1mm), clr: clr_text, w: 0.2mm)
-    seg((cx * 1mm, 46mm), (cx * 1mm, 1.5mm), clr: clr_text, w: 0.2mm)
-    place(top + left, polygon(fill: clr_text, (55mm, cy * 1mm), (53mm, (cy - 0.8) * 1mm), (53mm, (cy + 0.8) * 1mm)))
-    place(top + left, polygon(fill: clr_text, (cx * 1mm, 0mm), ((cx - 0.8) * 1mm, 2mm), ((cx + 0.8) * 1mm, 2mm)))
-    for (a, txt) in drops {
-      seg((X(a), Y(fn(a))), (X(a), cy * 1mm), dash: (0.9mm, 0.7mm))
-      let dy = if fn(a) >= 0 { 3.4mm } else { -3.4mm }
-      place(top + left, dx: X(a) - 15mm, dy: cy * 1mm + dy - 2mm, box(width: 30mm, align(center, txt)))
-    }
-    let n = 80
-    let pts = range(n + 1).map(i => { let a = x.at(0) + (x.at(1) - x.at(0)) * i / n; (X(a), Y(fn(a))) })
-    place(top + left, curve(stroke: thk_plot + clr_text, curve.move(pts.at(0)), ..pts.slice(1).map(p => curve.line(p))))
-    for a in (0,) + drops.map(p => p.at(0)) + points { place(top + left, dx: X(a) - 0.7mm, dy: Y(fn(a)) - 0.7mm, circle(radius: 0.7mm, fill: clr_text)) }
-    mark((cx - 4) * 1mm, 2mm, $y$); mark(52mm, (cy + 3.2) * 1mm, $x$); mark((cx + 1) * 1mm, (cy + 3) * 1mm, [O])
-    if label != none { mark((cx + 3.5) * 1mm, 3.2mm, label) }
-    if caption != none { place(top + left, dy: 47mm, text(fill: clr_sub, caption)) }
+  let (sx, sy) = scale; let (cx, cy) = origin; let (wid, hgt) = (55, 46)
+  let (x0, x1) = (-cx / sx, (wid - cx) / sx); let (y0, y1) = ((cy - hgt) / sy, cy / sy)
+  let at(a) = (a, fn(a))
+  block(width: wid * 1mm, height: 51mm, above: 0pt, below: 0pt, {
+    draw.cv(wid, hgt, (x0, x1), (y0, y1),
+      ..hlines.map(((b, txt)) => draw.ln((x0, b), (x1, b), c: clr_aux, w: thk_box)),
+      ..hlines.map(((b, txt)) => draw.lb((x1, b), txt, d: "tl", g: 0.4)),
+      draw.axes(),
+      ..drops.map(((a, txt)) => draw.gl(at(a), (a, 0))),
+      ..drops.map(((a, txt)) => draw.lb((a, 0), txt, d: if fn(a) >= 0 { "b" } else { "t" })),
+      draw.fn(fn, ..x),
+      ..((0,) + drops.map(p => p.at(0)) + points).map(a => draw.dot(at(a))),
+      ..if label != none { (draw.lb((3.5 / sx, y1 - 3.2 / sy), label, g: 0),) })
+    if caption != none { place(top + left, dy: 47mm, text(..fmt_line(8pt, lead: 4mm), fill: clr_sub, caption)) }
   })
 }
