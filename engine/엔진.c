@@ -5,7 +5,8 @@ enum{K_ORD,K_DIGIT,K_BIN,K_REL,K_OPEN,K_CLOSE,K_COMMA,K_PRIME,K_SYM,K_BIG,K_INT,
 #include "조정.h"
 #include "기호.h"
 #include "잉크.h"
-typedef struct{int g;float x,y,sx,sy,sk,w,h;}Prim;           // g=0: 줄(w,h)
+#include "작은글자.h"
+typedef struct{int g,o,ol;float x,y,sx,sy,sk,w,h;}Prim;           // g=0: 줄(w,h)
 typedef struct{unsigned char kind,scr,cap,isfunc,islim,low,lean;float w,up,dn,sup,sub,room;int p0,p1;}It;
 #define MAXP 20000
 #define MAXT 12000
@@ -42,7 +43,7 @@ static const Ent*find(const char*s,int n){
     const Ent*q=0;for(int j=0;ALIAS[j][0];j++)if(sl(ALIAS[j][0])==m&&eqn(b,ALIAS[j][0],m)){for(const Ent*e=ENT;e->k;e++)if(seq(e->k,ALIAS[j][1])){q=e;break;}break;}
     if(q)return q;const Uni*v=uni(u);HE.k=HK;for(int k=0;k<n;k++)HK[k]=s[k];HK[n]=0;HE.g=u;HE.kind=v&&v->k==1?K_BIN:v&&v->k==2?K_REL:K_SYM;for(int j=0;j<4;j++)HE.w[j]=(v?v->a*1.1f:1050)*SC[j];return&HE;}}
   return 0;}
-static Prim*put(int g,float x,float y,float sx,float sy){if(np>=MAXP)np=MAXP-1;Prim*p=&P[np++];p->g=g;p->x=x;p->y=y;p->sx=sx;p->sy=sy;p->sk=0;p->w=p->h=0;return p;}
+static Prim*put(int g,float x,float y,float sx,float sy){if(np>=MAXP)np=MAXP-1;Prim*p=&P[np++];p->g=g;p->o=p->ol=0;p->x=x;p->y=y;p->sx=sx;p->sy=sy;p->sk=0;p->w=p->h=0;return p;}
 static void seg(float x,float y,float dx,float dy,float th){Prim*p=put(-1,x,y,th,0);p->w=dx;p->h=dy;}
 static void rule(float x,float yc,float w,float h){Prim*p=put(0,x,yc,1,1);p->w=w;p->h=h;}
 static void mv(It*a,float dx,float dy){for(int i=a->p0;i<a->p1;i++){P[i].x+=dx;P[i].y+=dy;}}
@@ -91,10 +92,14 @@ static It operand(int l);
 static void push(It a){if(ns<MAXI)ST[ns++]=a;}
 // ---- 고른 간격 (air) ---- 글자 칸이 아니라 획의 끝에서 재어 앞뒤를 같게 띄운다
 static const Ink*ink(int u){int a=0,b=NINK-1;while(a<=b){int m=(a+b)/2;if(INK[m].u==u)return INK+m;if(INK[m].u<u)a=m+1;else b=m-1;}return 0;}
+static const Opt*opt(int g){int a=0,b=NOPT-1;if(!air)return 0;while(a<=b){int m=(a+b)/2;if(OPT[m].g==g)return OPT+m;if(OPT[m].g<g)a=m+1;else b=m-1;}return 0;}
+static void small(Prim*p,int l){                  // 글자와 숫자를 수식 서체의 글자로 바꾼다. 지수와 첨자는 작은 크기용
+  const Opt*o=p->w?0:opt(p->g);if(o){p->o=o->u;p->ol=l>1?2:l;p->y=0;}}
 static void bear(It*c,float*lo,float*hi){          // 칸의 왼쪽 끝과 오른쪽 끝에서 획까지의 빈 폭. 넘치면 음수
   float a=1e9f,b=-1e9f;
   for(int i=c->p0;i<c->p1;i++){Prim*p=&P[i];float x0=p->x,x1=p->x+p->w;
-    if(p->g>0){const Ink*k=ink(p->g);x0=p->x+(k?k->x0:40)*1.1f*p->sx;x1=p->x+(k?k->x1:p->g>=0x2e80?830:460)*1.1f*p->sx;}
+    if(p->o){const Opt*o=opt(p->g);x0=p->x+o->x0[p->ol]*1.1f*p->sx;x1=p->x+o->x1[p->ol]*1.1f*p->sx;}
+    else if(p->g>0){const Ink*k=ink(p->g);x0=p->x+(k?k->x0:40)*1.1f*p->sx;x1=p->x+(k?k->x1:p->g>=0x2e80?830:460)*1.1f*p->sx;}
     if(x0<a)a=x0;if(x1>b)b=x1;}
   if(a>b)a=b=0,*lo=*hi=0;else *lo=a,*hi=c->w-b;}
 static int isdots(int g){return g==0x22ef||g==0xe053||(g>=0x22ee&&g<=0x22f1);}
@@ -127,20 +132,21 @@ static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연�
   if(o){
     int arrow=l&&P[c->p0].g>=0x2190&&P[c->p0].g<0x2200;   // lim 밑의 x→0은 좁게 띄운다
     float G=(arrow?A_화살표틈첨자:o==1?(l?A_연산자틈첨자:A_연산자틈):(l?A_관계틈첨자:A_관계틈))*u;
-    int two=b&&!bo&&b->kind!=K_OPEN&&b->kind!=K_COMMA;                // 앞에 항이 있다
+    int two=b&&!bo&&b->kind!=K_OPEN&&b->kind!=K_COMMA&&!(o==1&&b->kind==K_SPACE&&(P[c->p0].g==0xe046||P[c->p0].g==0xe048));                // 앞에 항이 있다
     if(two)*left=G-lo-(isgap(b)?0:BH[i-1])+(!l&&o==1&&b->kind==K_SYM&&P[b->p0].g==0xe04d?.125f*u:0);   // { y | -1 < y }의 세로줄 뒤
     if(d&&d->kind!=K_CLOSE&&d->kind!=K_COMMA&&(two||o==2)&&!(o==2&&dn==2))*right=G-hi-(isgap(d)?0:BL[i+1]);
+    else if(o==1&&!two&&d&&takes(d)+(d->kind==K_OPEN)+(d->kind==K_LR)&&d->kind!=K_FUNC)*right=A_부호틈*u-hi-BL[i+1];   // -3의 부호
     return;}
   if(bo&&c->kind!=K_COMMA)*left=0;                                 // 연산자가 이미 띄웠다
   if(dn&&c->kind!=K_COMMA)*right=0;
   if(b&&after(b)&&takes(c))*left=0;                               // 앞의 함수나 큰 기호가 이미 띄웠다
   else if((c->kind==K_FUNC||c->isfunc)&&b&&takes(b))*left=A_함수틈*u-lo-BH[i-1];
-  if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈:A_큰기호틈)*u-hi-BL[i+1];
+  if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈+(c->scr?.05f:0):A_큰기호틈)*u-hi-BL[i+1];
   if(after(c)==2&&d&&d->kind==K_OPEN)*right=A_큰기호틈*u-hi-BL[i+1];
   if(b&&after(b)==2&&c->kind==K_OPEN)*left=0;
   if(c->kind==K_PRIME&&b&&!isgap(b)){int g=b->p1==b->p0+1?P[b->p0].g:0;   // f와 A, L이 아닌 대문자는 오른쪽 위가 프라임에 닿을 듯해 더 띄운다
     *left=(g==0xe0ea||(g>0xe000&&g<=0xe019&&g!=0xe00b)?A_프라임틈높은글자:A_프라임틈)*u-lo-BH[i-1];}
-  if(c->kind==K_OPEN&&b&&takes(b)&&!after(b))*left=fmx(*left,.07f*u-lo-BH[i-1]);   // F(처럼 윗부분이 넘어온 글자
+  if(c->kind==K_OPEN&&b&&takes(b)&&!after(b))*left=b->kind==K_ORD?.10f*u-lo-BH[i-1]:fmx(*left,.07f*u-lo-BH[i-1]);   // F(처럼 윗부분이 넘어온 글자
   if(c->kind==K_OPEN&&b&&b->kind==K_PRIME)*left=.08f*u-lo-BH[i-1];
   if(c->kind==K_OPEN&&d&&!isgap(d)&&d->kind!=K_CLOSE)*right=A_괄호틈*u-hi-BL[i+1];
   if(c->kind==K_CLOSE&&b&&!isgap(b)&&b->kind!=K_OPEN&&!bo)*left=A_괄호틈*u-lo-BH[i-1];
@@ -178,10 +184,10 @@ static It joined(int s0,int p0,int l,int k){
     r.sup=ST[ns-1].sup;r.sub=ST[ns-1].sub;r.lean=ST[ns-1].cap==1&&!ST[ns-1].scr;r.low=1;for(int i=s0;i<ns;i++)if(!ST[i].low)r.low=0;if(n==1){r.cap=ST[s0].cap&&!ST[s0].scr;r.room=ST[s0].room;}}
   r.p0=p0;r.p1=np;ns=s0;return r;}
 static It frac(It a,It b,int l,int line){
-  float u=EM*SC[lv(l)];It r=mk(K_FRAC,line==1?fmx(fmx(a.w,b.w)+.5f*u,u):fmx(a.w,b.w),l);
+  float u=EM*SC[lv(l)];It r=mk(K_FRAC,line==1?fmx(fmx(a.w,b.w)+(air?.36f:.5f)*u,air?.7f*u:u):fmx(a.w,b.w),l);
   float room=line==1?.15f*u:line==2?.07f*u:.05f*u;
   mv(&a,(r.w-a.w)/2,.361f*u+room+a.dn);mv(&b,(r.w-b.w)/2,.361f*u-room-b.up);
-  if(line==1)rule(.1f*u,A_분수줄*u,r.w-.2f*u,A_줄굵기*u);
+  if(line==1)rule((air?.07f:.1f)*u,A_분수줄*u,r.w-(air?.14f:.2f)*u,A_줄굵기*u);
   r.up=tall(&a)+room+.361f*u;r.dn=tall(&b)+room-.361f*u;r.p0=a.p0;r.p1=np;return r;}
 // 세로로 늘이는 기호: 위 끝 up, 아래 끝 -dn
 static void piece(int g,float x,float y,int l){put(g,x,y,DRAW[lv(l)],DRAW[lv(l)]);}
@@ -231,7 +237,8 @@ static It fence(int o,It in,int c,int l){
     r.w=x;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
   float w=delim(o,0,in.up,in.dn,l,0);mv(&in,w,0);w+=in.w+(air&&in.lean?.07f*EM*SC[lv(l)]:0);w+=delim(c,w,in.up,in.dn,l,1);
   r.w=w;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
-static float letterw(const Ent*e,int l){return air&&l>1?e->w[0]*SC[lv(l)]:e->w[lv(l)];}
+static float letterw(const Ent*e,int l){const Opt*o=opt(e->g);if(o&&!bold)return o->w[l>1?2:l]*1.1f*SC[lv(l)];
+  return air&&l>1?e->w[0]*SC[lv(l)]:e->w[lv(l)];}
 static It glyph(const Ent*e,int l){
   float z=DRAW[lv(l)];It r=mk(e->kind,letterw(e,l),l);if(!e->g)unknown=1;
   if(e->g==-3){for(int i=0;i<3;i++)put(0xe053,i*r.w/3,0,z,z);r.p1=np;return r;}
@@ -240,17 +247,17 @@ static It glyph(const Ent*e,int l){
     if(g<128)dy=A_로만올림*EM*SC[lv(l)];
     float dx=0;if(g==0xe050){dy=.1f*EM*SC[lv(l)];dx=.08f*EM*SC[lv(l)];if(air){dy=A_프라임높이*EM*SC[lv(l)];z*=A_프라임크기;}}
     if(g==0x2208||g==0x220b||g==0x2225||g==0x21c4||g==0x2135||g==0x2020||g==0x2021||g==0x3a9||g==0x2211||g==0x222b||g==0x222e){dy=.1f*EM*SC[lv(l)];r.up+=dy;r.dn+=dy;}
-    Prim*p=put(g,dx,dy,z,z);if(g>=0xe000&&g<=0xe019)p->sk=A_기울기;
-    if(bold){p->w=1;if((g>=0xe0e5&&g<=0xe0fe)||(g>=0xe000&&g<=0xe03d))r.w+=75*SC[lv(l)];}
+    Prim*p=put(g,dx,dy,z,z);if(g>=0xe000&&g<=0xe019)p->sk=A_기울기;small(p,l);
+    if(bold){p->w=1;p->o=0;if((g>=0xe0e5&&g<=0xe0fe)||(g>=0xe000&&g<=0xe03d))r.w+=75*SC[lv(l)];}
     r.low=(g>=0xe0e5&&g<=0xe0fe);}
   int c=e->k[0];r.cap=(c>='A'&&c<='Z')||e->g==0xe0c4;if(e->kind!=K_ORD&&e->kind!=K_SYM)r.cap=0;if(c=='s'&&e->k[1]=='m')r.cap=1;if(e->g==0x2207)r.cap=2;r.p1=np;return r;}
 static It text(int i,int l){           // 따옴표 글과 함수 이름
   It r=mk(TQ[i]==1?K_WORD:K_FUNC,0,l);float z=DRAW[lv(l)];int up1=TQ[i]!=1||upright;int a=TK[i],e=a+TL[i];float x=0;
   while(a<e){int u;a+=u8(S+a,&u);
-    if(u<128&&al(u)&&!up1){char b[2]={(char)u,0};const Ent*q=find(b,1);Prim*p=put(q->g,x,0,z,z);if(q->g<=0xe019)p->sk=A_기울기;x+=letterw(q,l);}
-    else if(u<128&&al(u)){char b[5]={'r','m',' ',(char)u,0};const Ent*q=find(b,4);put(u,x,A_로만올림*EM*SC[lv(l)],z,z);x+=letterw(q,l);}
+    if(u<128&&al(u)&&!up1){char b[2]={(char)u,0};const Ent*q=find(b,1);Prim*p=put(q->g,x,0,z,z);if(q->g<=0xe019)p->sk=A_기울기;small(p,l);x+=letterw(q,l);}
+    else if(u<128&&al(u)){char b[5]={'r','m',' ',(char)u,0};const Ent*q=find(b,4);small(put(u,x,A_로만올림*EM*SC[lv(l)],z,z),l);x+=letterw(q,l);}
     else if(u==' ')x+=.25f*EM*SC[lv(l)];
-    else{char b[2]={(char)u,0};const Ent*q=u<128?find(b,1):0;if(q&&q->g>0){put(q->g,x,0,z,z);x+=letterw(q,l);}else{put(u,x,0,z,z);x+=1050*SC[lv(l)];}}}
+    else{char b[2]={(char)u,0};const Ent*q=u<128?find(b,1):0;if(q&&q->g>0){small(put(q->g,x,0,z,z),l);x+=letterw(q,l);}else{put(u,x,0,z,z);x+=1050*SC[lv(l)];}}}
   r.w=x;r.p1=np;return r;}
 static It scripts(It b,It*u,It*d,int l){
   float s=bsz(l+1),um=mid(l+1);It r=b;r.p1=np;
@@ -262,7 +269,7 @@ static It scripts(It b,It*u,It*d,int l){
     if(d){float x=b.w-605*(l?SC[lv(l)]:1);mv(d,x,-b.dn+h-d->up+A_첨자내림*EM);r.dn+=tall(d)-h;w=fmx(w,x+d->w);}
     r.w=w;return r;}
   float md=(b.up-b.room-b.dn)/2,nsub=d?d->sub:0;if(u&&d)nsub=u->sup;float ex=0,w=0;
-  if(u){float rise=b.up-(u->sup?.25f*u->sup+um:u->sub?.373f*unit(l):.605f*s);rise=fmx(rise,md+u->dn);r.up=fmx(r.up,rise+u->up);
+  if(u){float rise=b.up-(u->sup?.25f*u->sup+um:u->sub?.373f*unit(l):.605f*s);rise=fmx(rise,md-(air&&!b.room&&b.kind!=K_LR&&b.kind!=K_FRAC?.12f*unit(l):0)+u->dn);r.up=fmx(r.up,rise+u->up);
     if(b.cap&&!b.scr)ex=.15f*unit(l);{mv(u,b.w+ex,0);if(b.cap==2)ex=0;}mv(u,0,rise+A_첨자내림*EM);w=u->w;}
   if(d){float drop=b.dn+(nsub?um-.2f*nsub:d->sup?.145f*unit(l):.15505f*s);drop=fmx(drop,d->up-md);r.dn=fmx(r.dn,drop+d->dn);mv(d,b.w,-drop+A_첨자내림*EM);w=fmx(w,d->w);}
   r.w=b.w+ex+w;r.scr=1;r.low=0;r.room=u?b.room+r.up-b.up:b.room;r.isfunc=b.kind==K_FUNC;r.cap=0;
@@ -302,7 +309,7 @@ static It root(It in,It*ix,int l){
   mv(&in,x0+A_근호안*EM*kk,0);rule(x0+A_근호줄*EM*kk,ht-A_줄굵기*u/2,sw+in.w-(A_근호줄+.02f)*EM*kk,A_줄굵기*u);
   r.w=x0+sw+in.w;r.up=top;r.dn=in.dn;r.room=.15f*u;return r;}
 static It accent(int kind,It in,int l){
-  float k=SC[lv(l)],u=EM*k,room=.2f*LINE[lv(l)],z=DRAW[lv(l)],low=in.low?.1f*u:0;It r=mk(K_STRUCT,in.w,l);r.up=in.up;r.dn=in.dn;r.lean=in.cap==1;
+  float k=SC[lv(l)],u=EM*k,room=.2f*LINE[lv(l)],z=DRAW[lv(l)],low=in.low?(air&&kind>=4?.26f:.1f)*u:0;It r=mk(K_STRUCT,in.w,l);r.up=in.up;r.dn=in.dn;r.lean=in.cap==1;
   if(kind<=3){float w=fmx(in.w,(kind==1?.36f:.477f)*u),mg=.046f*u,rw=in.w,off=(w-in.w)/2;r.w=w+2*mg;
     if(kind==3){mv(&in,mg+off,0);rule(mg,-in.dn-.06f*u,rw,A_줄굵기*u);r.dn+=room;return r;}
     float y=in.up-(kind==1?A_화살위*u:A_바위*u+low),x0=mg-(kind==1?A_장식안*u:0);mv(&in,mg+(kind==1?off/2:off),0);
@@ -353,10 +360,10 @@ static It item0(int l){
   if(T(i,"lim")||T(i,"Lim")){int L=T(i,"Lim");It r=limword(L?"Lim":"lim",l);return r;}
   if(T(i,"limsup")||T(i,"liminf")){It r=limword("lim",l);It b=limword(T(i,"limsup")?"sup":"inf",l);r.w+=b.w;mv(&b,r.w-b.w,0);r.p1=np;return r;}
   if(T(i,"sqrt"))return root(operand(l),0,l);
-  if(T(i,"root")){It a=operand(l);if(T(pos,"of")){pos++;
+  if(T(i,"root")){int li=air?l+1:l;It a=operand(li);if(T(pos,"of")){pos++;
       float f=DRAW[lv(l+1)],lo=allxh(&a),g=(air?lo?A_근호첨자문자:A_근호첨자크기:A_색인크기)*SC[lv(l)];ixh=(lo?.443f:.668f)*g*EM;                          // 색인은 반 크기
-      for(int q=a.p0;q<a.p1;q++){P[q].x*=g/SC[lv(l)];P[q].y*=g/SC[lv(l)];P[q].sx*=g/SC[lv(l)];P[q].sy*=g/SC[lv(l)];P[q].w*=P[q].g?1:g;P[q].h*=g;}
-      a.w*=g/SC[lv(l)];(void)f;It b=operand(l);return root(b,&a,l);}
+      for(int q=a.p0;q<a.p1;q++){P[q].x*=g/SC[lv(li)];P[q].y*=g/SC[lv(li)];P[q].sx*=g/SC[lv(li)];P[q].sy*=g/SC[lv(li)];P[q].w*=P[q].g?1:g;P[q].h*=g;}
+      a.w*=g/SC[lv(li)];(void)f;It b=operand(l);return root(b,&a,l);}
     return root(a,0,l);}
   if(T(i,"binom")){It a=operand(l),b=operand(l);It f=frac(a,b,l,2);f.p0=p0;return fence('(',f,')',l);}
   if(Tci(i,"left")){int o=dcode(pos,0);pos++;It in=row(l,'R');int c='.';if(Tci(pos,"right")){pos++;c=dcode(pos,1);pos++;}in.p0=p0;return fence(o,in,c,l);}
@@ -477,7 +484,7 @@ static int go(int len){
   {static It L[MR];int n=0;for(;n<MR;){L[n++]=row(0,'&');if(T(pos,"#")||T(pos,"&")||T(pos,"}")){int nl=T(pos,"#");pos++;if(nl)continue;n--;push(L[n]);push(mk(K_SPACE,220,0));It q=row(0,'&');push(q);It j=joined(ns-3,L[n].p0,0,K_GROUP);L[n++]=j;if(T(pos,"#")){pos++;continue;}if(pos<nt)continue;}break;}
    if(n==1)r=L[0];else{float W=0,H=0;for(int i=0;i<n;i++){W=fmx(W,L[i].w);H+=tall(&L[i])+(i?.1f*EM:0);}float y=mid(0)+H/2;r=mk(K_GROUP,W,0);r.up=y;r.dn=H-y;for(int i=0;i<n;i++){y-=L[i].up;mv(&L[i],0,y);y-=L[i].dn+.1f*EM;}}}
   (void)rs;(void)p0;on=0;of(r.w/EM);oc(' ');of(r.up/EM);oc(' ');of(r.dn/EM);if(unknown){oc(' ');oc('?');}oc('\n');
-  for(int i=0;i<np;i++){Prim*p=&P[i];if(p->g<0){oc('l');oc(' ');of(p->x/EM);oc(' ');of(p->y/EM);oc(' ');of((p->x+p->w)/EM);oc(' ');of((p->y+p->h)/EM);oc(' ');of(p->sx/EM);}else if(p->g){oc('g');oc(' ');oi(p->g);oc(' ');of(p->x/EM);oc(' ');of(p->y/EM);oc(' ');of(p->sx);oc(' ');of(p->sy);oc(' ');of(p->sk);if(p->w){oc(' ');oc('b');}}
+  for(int i=0;i<np;i++){Prim*p=&P[i];if(p->g<0){oc('l');oc(' ');of(p->x/EM);oc(' ');of(p->y/EM);oc(' ');of((p->x+p->w)/EM);oc(' ');of((p->y+p->h)/EM);oc(' ');of(p->sx/EM);}else if(p->g){if(p->o){oc('o');oc(' ');oi(p->o);oc(' ');oi(p->ol);oc(' ');}oc('g');oc(' ');oi(p->g);oc(' ');of(p->x/EM);oc(' ');of(p->y/EM);oc(' ');of(p->sx);oc(' ');of(p->sy);oc(' ');of(p->sk);if(p->w){oc(' ');oc('b');}}
     else{oc('r');oc(' ');of(p->x/EM);oc(' ');of(p->y/EM);oc(' ');of(p->w/EM);oc(' ');of(p->h/EM);}oc('\n');}
   O[on]=0;return on;}
 #ifdef __wasm__

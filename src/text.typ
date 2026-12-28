@@ -26,9 +26,17 @@
 #let fmt_oneline(it) = { show linebreak: none; it }
 // 어절이 쪼개지지 않게 한글과 이웃 글자를 붙인다
 #let re_hangul = regex("[가-힣]")
-#let fmt_glue(t) = {
-  let c = t.clusters(); let o = c.at(0)
-  for i in range(1, c.len()) { o += if c.at(i - 1).trim() != "" and c.at(i).trim() != "" and (c.at(i - 1).contains(re_hangul) or c.at(i).contains(re_hangul)) { "\u{2060}" }; o += c.at(i) }
+// 수식 서체로 나오는 숫자 바로 뒤에 한글이 오면 len_eq만큼 띄운다
+#let st_eq = state("pjh_eq", false)                       // 바로 앞이 수식인지
+#let gap_num = { sym.wj; context if text.region == "KR" and text.weight in (400, "regular") and text.font != lower(font_src) { box(width: len_eq) }; sym.wj }
+#let fmt_glue(t, num: false) = {
+  let c = t.clusters(); let o = c.at(0); let word = c.at(0)      // word: 지금 어절. 1-1 같은 번호는 수식 서체가 아니다
+  for i in range(1, c.len()) {
+    let (a, b) = (c.at(i - 1), c.at(i))
+    if num and b.contains(re_hangul) and word.contains(regex("(^|[^0-9-])[0-9]+([.,][0-9]+)*$")) { o; gap_num; o = "" }
+    else if a.trim() != "" and b.trim() != "" and (a.contains(re_hangul) or b.contains(re_hangul)) { o += "\u{2060}" }
+    o += b; word = if b.trim() == "" { "" } else { word + b }
+  }
   o
 }
 // 밑줄: 글과 수식 아래를 끊지 않고 잇는다

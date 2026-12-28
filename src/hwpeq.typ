@@ -14,6 +14,15 @@
   let inner = {
     for s in rows.slice(1) {
       let a = s.split(" ")
+      // o: 지수와 첨자의 작은 크기용 글자. PJH Open EQ일 때만 쓰고, 다른 서체는 뒤에 붙은 g를 쓴다
+      if a.at(0) == "o" {
+        if type(face) == array and face.at(0) == "PJH Open EQ" {
+          let (x, y, sx) = a.slice(5, 8).map(float)
+          place(top + left, dx: x * 1em, dy: (u - y) * 1em, text(font: "PJH Suneung Math Mid", size: 1em * sx, top-edge: "baseline", bottom-edge: "baseline", script: "math", features: ("ssty": int(a.at(2))), stroke: if extra > 0 { extra * 1em / sx + text.fill } else { none }, str.from-unicode(int(a.at(1)))))
+          continue
+        }
+        a = a.slice(3)
+      }
       if a.at(0) == "g" {
         let (x, y, sx, sy, k) = a.slice(2, 7).map(float)
         let bold_w = extra + if a.len() > 7 { 0.03 } else { 0 }

@@ -43,3 +43,4 @@
 #let get_word(k) = context { let s = st_conf.get(); word_table.at(s.at("lang", default: "ko"), default: word_table.en).at(k) }
 // strict: true일 때만 멈추는 규칙
 #let chk_rule(broken, msg) = if broken { place(context if st_conf.get().at("strict", default: false) { panic(msg) }) }
+#let len_eq = 0.09em             // 수식과 바로 뒤에 붙는 한글(조사) 사이에 더하는 틈
