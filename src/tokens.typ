@@ -18,10 +18,12 @@
 // 세로 구분선에서 글까지
 #let len_barflow = 2mm        // 흐름의 단계 사이. 보조 회색
 #let len_barsol = len_unit    // 해설 왼쪽. 포인트 색
+#let len_fill = len_unit / 2  // 회색 바탕이 글 왼쪽으로 나가는 폭. 글의 시작선은 그대로다
 
 #let clr_text = rgb("#3C3C3C")
 #let clr_sub = rgb("#6D6E71")
 #let clr_line = rgb("#9C9C9C")
+#let clr_fill = rgb("#F1F2F2")   // 회색 바탕. 하나만 쓴다
 #let clr_aux = rgb("#808285")
 #let clr_logo = rgb("#231F20")
 

@@ -5,7 +5,7 @@
 #import "../src/text.typ": make_block, draw_sep, make_row
 #show raw: set text(font: ("DejaVu Sans Mono", "Pretendard"), size: 7.5pt)
 #let pkg = sys.inputs.at("root", default: "/")
-#show: page_hdout.with(subject: "PJH Typst Guide", unit: "v4.1", logo: "PJH")
+#show: page_hdout.with(subject: "PJH Typst Guide", unit: "v4.2", logo: "PJH")
 #let gd_math(..a) = make_block(slot: "wide", pad(left: -50mm, {
   draw_sep
   for it in a.pos() { make_row(9mm, (85mm, 1fr), it, pad(top: 1mm, bottom: 1.8mm, eval(it.text, mode: "markup", scope: dictionary(pjh)))); draw_sep }
@@ -301,6 +301,26 @@ $a$를 $n$번 곱한 수에서 $a$를 *밑*이라 한다. _조건을 먼저 확�
   [a 선], [0.12mm 회색. 본문 폭. 위아래 간격은 저절로], [둘 수 있는 곳], [박스, 해설, 본문의 어디든],
   [번호], [항목과 단계의 번호는 선을 넘어 이어짐], [저절로 긋는 선], [`comp_box(…, sep: false)`이면 단계 사이에 긋지 않음],
 ))
+
+#let ex_fill = { comp_box("정리")[비문의 활용][
+  비문에 나오는 세력과 연도를 먼저 표시한다.
+  #comp_fill[신라 구원은 *400년*이다.]
+  같은 시기의 백제는 왜와 손을 잡았다.
+]; tabl_cmpr(4, fill_row: 1)[구분][백제][고구려][신라][왕][근초고왕][광개토 대왕][진흥왕][제도][22담로][#comp_fill[태학]][화랑도] }
+#gd_card("comp_fill", "회색 바탕", "여럿 가운데 하나를 짚을 때", ```typ
+#comp_box("정리")[비문의 활용][
+  비문에 나오는 세력과 연도를 먼저 표시한다.
+  #comp_fill[신라 구원은 *400년*이다.]
+  같은 시기의 백제는 왜와 손을 잡았다.
+]
+#tabl_cmpr(4, fill_row: 1)[구분][백제][고구려][신라]…[22담로][#comp_fill[태학]][화랑도]
+```, gd_panel(ex_fill, dims: h => (("m", "a", 47.5, 16.5), ("h", auto, 47.5, 50, "2.5"), ("h", auto, 50, 170, "본문 120"))), gd_spec(
+  [a 바탕], [`#F1F2F2`. 글의 시작선은 그대로], [감쌀 수 있는 것], [글, 단계, 박스, 표의 칸, 관계의 칸],
+  [표의 줄과 열], [`fill_row: 1` `fill_col: (2, 3)` 1부터 셈], [박스 전체], [`comp_box(…, fill: true)`],
+  [선], [바탕이 이미 나누므로 위아래에 긋지 않음], [양], [한 박스나 표에 한 곳. 많으면 짚는 뜻이 없어짐],
+))
+
+
 
 #let ex_std = sheet[
   === 작은 제목
@@ -598,6 +618,7 @@ $a$를 $n$번 곱한 수에서 $a$를 *밑*이라 한다. _조건을 먼저 확�
   `page_split`, `[왼쪽][오른쪽]`, [두 단 (split)],
   `comp_box`, `("머리", kind:, num:)[…]`, [모든 박스의 바탕 (box)],
   `comp_line`, [박스나 본문의 어디든], [가로선 (line)],
+  `comp_fill`, `[감쌀 것]`, [회색 바탕 (fill)],
   `comp_cncpt`, `[이름][조건][본문]`, [교과서 개념 (concept)],
   `comp_indir`, `[이름][조건][본문]`, [교과서 간접 (indirect)],
   `comp_prop`, `[이름][조건][본문]`, [성질 (property)],

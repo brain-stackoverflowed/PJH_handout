@@ -1,4 +1,4 @@
-#import "@local/pjh-handout:4.1.0": *
+#import "@local/pjh-handout:4.2.0": *
 #show: page_hdout.with(subject: "과목", unit: "1. 단원 이름", digits: "body")
 
 = 첫 유인물

@@ -1,0 +1,8 @@
+# 저장할 때 생기는 PDF. 문서와 예제의 것만 올린다
+*.pdf
+!docs/document.pdf
+!examples/*.pdf
+# 배포할 수 없는 서체
+fonts/HYHWPEQ*
+fonts/PJH_HwpEQ_Mid*
+.DS_Store

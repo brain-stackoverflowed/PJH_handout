@@ -22,9 +22,10 @@
 //   kind   "solid" 포인트 면, "gray" 회색 면, "line" 테두리
 //   num    true면 같은 머리 이름끼리 1, 2, 3을 붙인다
 //   sep    false면 단계 사이의 회색 선을 저절로 긋지 않는다. 선은 #comp_line으로 넣는다
+//   fill   true면 박스 전체를 회색 바탕으로 한다. 일부만 칠할 때는 본문에서 #comp_fill[…]
 //   cond_head  조건 앞에 붙는 말
 //   칸     [본문] / [이름][본문] / [이름][조건][본문]
-#let comp_box(head, kind: "solid", num: false, sep: true, cond_head: auto, pad_y: auto, ..args) = {
+#let comp_box(head, kind: "solid", num: false, sep: true, cond_head: auto, fill: false, pad_y: auto, ..args) = {
   if type(head) != str { panic("comp_box의 첫 칸은 머리 이름입니다: #comp_box(\"정리\")[이름][본문]") }
   if kind not in ("solid", "gray", "line") { panic("kind는 solid, gray, line 가운데 하나입니다") }
   let a = args.pos()
@@ -43,7 +44,7 @@
     let clr = if kind == "gray" { clr_sub } else { s.accent }
     let lft = if s.stacked { s.body_x } else { s.body_x - len_unit }
     let cond_txt = if cond != none { text(..fmt_line(8pt), fill: clr_sub, { text(weight: 600, if cond_head == auto { get_word("cond") } else { cond_head }); h(1.5mm); cond }) }
-    pad(left: -lft, {
+    pad(left: -lft, block(width: 100%, above: 0pt, below: 0pt, fill: if fill { clr_fill }, outset: (left: if fill { len_fill } else { 0pt }), {
       draw_rule(thk_box, clr)
       if s.stacked {
         stack(spacing: len_in,
@@ -55,7 +56,7 @@
         }, inner)
       }
       place(bottom + left, dy: thk_box / 2, line(length: 100%, stroke: thk_box + clr))
-    })
+    }))
   } })
 }
 // 선 없는 말. 머리 이름과 본문만 있다

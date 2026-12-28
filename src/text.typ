@@ -58,3 +58,13 @@
 // 원하는 곳에 넣는 회색 가로선: #comp_line
 #let comp_line = { metadata((pjh: "line")); block(above: len_in, below: len_in, width: 100%, height: 0pt, draw_rule(thk_row, clr_line)) }
 #let get_slot(x) = if x.func() == seq and x.children.len() > 0 and x.children.at(0).func() == metadata and type(x.children.at(0).value) == dictionary { x.children.at(0).value.at("pjh", default: none) }
+// 회색 바탕을 두른 것인가: (true, 속) 또는 (false, 그대로)
+#let get_fill(x) = {
+  let p = get_parts(x).filter(y => y != [ ])
+  if get_slot(x) == "fill" { (true, x.children.at(0).value.body) } else if p.len() == 1 and get_slot(p.at(0)) == "fill" { (true, p.at(0).children.at(0).value.body) } else { (false, x) }
+}
+// 칸마다 바탕을 깔 수 있는 표의 한 줄. 글의 시작선은 바탕이 없는 줄과 같다
+#let make_cells(cols, fills, cells, min_h: 0pt, pad_y: 0pt) = block(above: 0pt, below: 0pt, width: 100%, pad(left: -len_fill, grid(
+  columns: cols.enumerate().map(((i, w)) => if type(w) == fraction { w } else { w + if i == cols.len() - 1 { len_fill } else { len_unit } }), align: horizon,
+  ..cells.enumerate().map(((i, x)) => grid.cell(fill: if fills.at(i) { clr_fill }, inset: (left: len_fill, right: if i == cols.len() - 1 and not fills.at(i) { 0pt } else { len_fill }, y: pad_y),
+    grid(columns: (0pt, 1fr), align: horizon, box(width: 0pt, height: min_h), x))))))

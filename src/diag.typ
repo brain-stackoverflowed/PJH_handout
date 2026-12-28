@@ -3,10 +3,11 @@
 #import "text.typ": *
 
 #let diag_rel(sign: "→", ..cells) = {
-  let a = cells.pos()
+  let fills = cells.pos().map(x => get_fill(x).at(0))
+  let a = cells.pos().map(x => get_fill(x).at(1))
   make_block(slot: "wide", context {
     chk_rule(a.len() < 2 or a.len() > 4, "관계 박스는 2~4개입니다")
-    let prose = a.map(x => box(height: 9mm, inset: (x: len_in), stroke: none, { place(top + left, dx: -len_in + thk_box / 2, dy: thk_box / 2, rect(width: measure(x).width + 6mm - thk_box, height: 9mm - thk_box, stroke: thk_box + clr_line)); align(horizon, x) }))
+    let prose = a.enumerate().map(((i, x)) => box(height: 9mm, inset: (x: len_in), stroke: none, fill: if fills.at(i) { clr_fill }, { place(top + left, dx: -len_in + thk_box / 2, dy: thk_box / 2, rect(width: measure(x).width + 6mm - thk_box, height: 9mm - thk_box, stroke: thk_box + clr_line)); align(horizon, x) }))
     let whole = grid(columns: a.len() * 2 - 1, align: horizon, ..prose.intersperse(box(width: len_unit, align(center, text(fill: clr_sub, sign)))))
     let is_over = measure(whole).width > len_body + 0.1mm
     chk_rule(is_over, "관계 박스가 본문 폭 120mm를 넘습니다. 글을 줄이거나 #diag_flow를 쓰세요")

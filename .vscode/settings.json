@@ -1,0 +1,5 @@
+{
+  "tinymist.fontPaths": ["${workspaceFolder}/fonts"],
+  "tinymist.exportPdf": "onSave",
+  "[typst]": { "editor.wordWrap": "on" }
+}

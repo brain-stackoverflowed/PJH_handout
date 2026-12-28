@@ -57,7 +57,7 @@
     if f == heading { if x.depth > 2 { "h3" } else { "title" } } else if f == raw and x.block { "body" } else if f == parbreak { "blank" } else if f == pagebreak { "page" }
     else if f in (enum.item, enum) { "enum" } else if f in (terms.item, terms) { "terms" } else if f in (list.item, list) { "list" }
     else if f in (block, image, grid, table, figure, pad, stack, quote, align, columns, outline, bibliography, rect) { "body" }
-    else { let z = get_slot(x); if z != none { z } else { "text" } }
+    else { let z = get_slot(x); if z == "fill" { "body" } else if z != none { z } else { "text" } }
   }
   let unroll(b) = get_parts(b).map(x => if x.func() == styled { unroll(x.child).map(y => styled(y, x.styles)) } else if x.func() == seq and get_slot(x) == none { unroll(x) } else { (x,) }).flatten()
   let groups = ()                       // (종류, 내용들)
@@ -143,24 +143,51 @@
   }
 }
 
-// #comp_line으로 나뉜 본문을 층층이 놓는다. 번호는 선을 넘어 이어진다
+// #comp_line과 #comp_fill로 나뉜 본문을 층층이 놓는다. 번호는 층을 넘어 이어진다
 //   edge: 처음과 끝에도 3mm를 두는가   sep: 단계 사이의 선을 저절로 긋는가
-#let make_rows(body, edge: true, sep: true, pad_y: auto) = {
-  let segs = ((),)
-  for x in get_parts(body) { if get_slot(x) == "line" { segs.push(()) } else { segs.last().push(x) } }
+#let make_rows(body, edge: true, sep: true, fill: false, pad_y: auto) = {
+  // 층: 속, 회색 바탕인가, 위에 선이 있는가
+  let new(fill, rule) = (body: (), fill: fill, rule: rule)
+  let split(b, fill) = {
+    let segs = (new(fill, false),)
+    for x in (if get_slot(b) != none { (b,) } else { get_parts(b) }) {
+      if get_slot(x) == "line" { segs.push(new(fill, true)) }
+      else if get_slot(x) == "fill" { segs += split(x.children.at(0).value.body, true); segs.push(new(fill, false)) }
+      else { segs.last().body.push(x) }
+    }
+    segs
+  }
+  let is_void(a) = a.body.all(x => x == [ ] or x.func() == parbreak)
+  let segs = split(body, fill)
+  // 빈 층은 버리고 선만 다음 층에 넘긴다
+  let rows = ()
+  let rule = false
+  for a in segs { if is_void(a) { rule = rule or a.rule } else { a.rule = a.rule or rule; rule = false; rows.push(a) } }
   let (nt, ne) = (0, 0)
-  for (i, a) in segs.enumerate() {
-    let parts = a.filter(x => x != [ ] and x.func() != parbreak)
+  for (i, a) in rows.enumerate() {
+    let parts = a.body.filter(x => x != [ ] and x.func() != parbreak)
     // 글이나 그림으로 된 본문은 위아래 3mm를 둔다
     let prose = parts.any(x => x.func() in (text, list.item) or (x.func() == enum.item and not is_eq(x.body)))
     let gap = if pad_y != auto { pad_y } else if prose { len_in } else { 0mm }
     let (t0, e0) = (nt + 1, ne + 1)
-    if i > 0 { draw_sep }
-    block(above: 0pt, below: 0pt, width: 100%, inset: (top: if i > 0 or edge { gap } else { 0mm }, bottom: if i < segs.len() - 1 or edge { gap } else { 0mm }), {
+    if a.rule { draw_sep }
+    let top = if i > 0 or edge or a.rule or a.fill { gap } else { 0mm }
+    let bottom = if i < rows.len() - 1 or edge or rule or a.fill { gap } else { 0mm }
+    let is_wide = parts.any(x => get_slot(x) == "wide")
+    let row(lft) = block(above: 0pt, below: 0pt, width: 100%, fill: if a.fill { clr_fill }, outset: (left: if a.fill { lft } else { 0pt }), inset: (top: top, bottom: bottom, right: if a.fill and not is_wide { len_fill } else { 0pt }), {
       show terms: it => make_block(split: it.children.len() > 5, show_terms(it, start: t0, sep: sep))
       show enum: it => make_block(split: it.children.len() > 5, show_enum(it, start: e0))
-      a.join()
+      a.body.join()
     })
+    // 제목 자리부터 쓰는 박스를 감싸면 바탕도 거기부터 깐다
+    if a.fill and is_wide { context { let s = st_conf.get(); row(len_fill + if s.stacked { s.body_x } else { s.body_x - len_unit }) } } else { row(len_fill) }
     nt += parts.filter(x => x.func() == terms.item).len(); ne += parts.filter(x => x.func() == enum.item).len()
   }
+  if rule and not edge { draw_sep }
+}
+// 원하는 곳에 까는 회색 바탕: #comp_fill[…]
+// 박스와 해설에서는 한 층이 되고, tabl_ 표의 칸을 감싸면 칸 전체가, 본문에서는 그 부분이 회색이 된다
+#let comp_fill(body) = {
+  metadata((pjh: "fill", body: body))
+  block(above: len_gap, below: len_gap, width: 100%, { set par(spacing: len_in); make_rows(body, fill: true) })
 }

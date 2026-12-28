@@ -3,7 +3,7 @@
 #import "text.typ": *
 #import "fonts.typ": font_body
 
-#let gd_bg = rgb("#F1F2F2")
+#let gd_bg = clr_fill
 #let _t(size, body, ..a) = text(size: size, region: "XX", top-edge: 0.8em, bottom-edge: -0.2em, ..a, body)
 #let _seg(x1, y1, x2, y2, w: thk_row, clr: clr_text) = place(top + left, line(start: (x1, y1), end: (x2, y2), stroke: w + clr))
 

@@ -1,4 +1,4 @@
-// PJH 강의 요약 v4.1 - pjh.typ의 자식
+// PJH 강의 요약 v4.2 - pjh.typ의 자식
 //   #import "/pjh_note.typ": *
 //   #show: page_note.with(subject: "선형대수", unit: "5장 고윳값")
 //

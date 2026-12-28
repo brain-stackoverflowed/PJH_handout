@@ -15,9 +15,6 @@
   hwp_thin: (engine: "HyhwpEQ", face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
   open: (engine: "PJH Open EQ", face: "PJH Suneung Math Mid", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
   ncm: (face: "New Computer Modern Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: false),
-  suneung: (face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
-  suneung_mid: (face: "PJH Suneung Math Mid", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
-  suneung_soft: (face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0.015em, tight_sup: true),
   ncm_bold: (face: "New Computer Modern Math", name_face: none, size: 1.08em, wght: 450, extra: 0em, tight_sup: true),
   times: (face: "STIX Two Math", name_face: none, size: 1.04em, wght: 400, extra: 0em, tight_sup: false),
 )

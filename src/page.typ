@@ -60,7 +60,7 @@
   show figure.where(kind: table): set figure.caption(position: top)
   show figure.caption: it => text_small({ text(weight: 600, { it.supplement; [ ]; context it.counter.display(it.numbering) }); h(1.5mm); it.body })
   show raw: set text(font: ("DejaVu Sans Mono", font_body), size: 8pt, region: "XX")
-  show raw.where(block: true): it => block(width: 100%, fill: rgb("#F1F2F2"), inset: len_in, { set text(top-edge: 0.8em, bottom-edge: -0.2em); set par(leading: 0.6em); it })
+  show raw.where(block: true): it => block(width: 100%, fill: clr_fill, inset: len_in, { set text(top-edge: 0.8em, bottom-edge: -0.2em); set par(leading: 0.6em); it })
   show quote.where(block: true): it => block(width: 100%, inset: (left: len_unit), { text_orig(it.body); if it.attribution != none { parbreak(); text_small(it.attribution) } })
   show footnote.entry: set text(..fmt_line(8pt, lead: 4.5mm), fill: clr_sub)
   show link: set text(fill: ink)
