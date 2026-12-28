@@ -138,7 +138,8 @@ static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연�
   if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈:A_큰기호틈)*u-hi-BL[i+1];
   if(after(c)==2&&d&&d->kind==K_OPEN)*right=A_큰기호틈*u-hi-BL[i+1];
   if(b&&after(b)==2&&c->kind==K_OPEN)*left=0;
-  if(c->kind==K_PRIME&&b&&!isgap(b))*left=.03f*u-lo-BH[i-1];
+  if(c->kind==K_PRIME&&b&&!isgap(b)){int g=b->p1==b->p0+1?P[b->p0].g:0;   // f와 A, L이 아닌 대문자는 오른쪽 위가 프라임에 닿을 듯해 더 띄운다
+    *left=(g==0xe0ea||(g>0xe000&&g<=0xe019&&g!=0xe00b)?A_프라임틈높은글자:A_프라임틈)*u-lo-BH[i-1];}
   if(c->kind==K_OPEN&&b&&takes(b)&&!after(b))*left=fmx(*left,.07f*u-lo-BH[i-1]);   // F(처럼 윗부분이 넘어온 글자
   if(c->kind==K_OPEN&&b&&b->kind==K_PRIME)*left=.08f*u-lo-BH[i-1];
   if(c->kind==K_OPEN&&d&&!isgap(d)&&d->kind!=K_CLOSE)*right=A_괄호틈*u-hi-BL[i+1];
@@ -283,13 +284,18 @@ static It attach(It b,int l){
     int p0=b.p0;b.p1=b.p1;b=scripts(b,hu?&U:0,hd?&D:0,l);b.p0=p0;b.p1=np;}
   return b;}
 static It operand(int l){It a=arg(l);return attach(a,l);}
+static float ixh;                                 // 근호 첨자의 글자 키
+static int allxh(It*c){                           // n, m처럼 키 작은 소문자로만 되어 있는가
+  if(c->p1<=c->p0)return 0;
+  for(int i=c->p0;i<c->p1;i++){int k=P[i].g-0xe0e5;if(k<0||k>25||((1<<k)&((1<<1)|(1<<3)|(1<<5)|(1<<7)|(1<<8)|(1<<9)|(1<<10)|(1<<11)|(1<<19))))return 0;}   // b d f h i j k l t
+  return 1;}
 static It root(It in,It*ix,int l){
   float k=SC[lv(l)],u=EM*k;It r=mk(K_STRUCT,0,l);float top=in.up+.15f*u,ht=top-A_근호위*u,hb=-in.dn+(l?-.018f:in.dn>.25f*u?.048f:.018f)*u;
   const BB*b=bb(0xe05c);float sy=(ht-hb)/((b->y1-b->y0)*EM),y=ht-b->y1*EM*sy,z=l?DRAW[lv(l)]*.985f:DRAW[0],x0=0;
   if(air){float s=l?z/DRAW[0]:1,hook=y+.3171f*EM*sy;x0=-(.2246f*EM*s-A_근호앞*u);   // 근호 앞의 빈칸을 줄인다
-    if(ix&&ix->p1>ix->p0){float a,b;bear(ix,&a,&b);float half=(ix->w-a-b)/2,up=.3171f+.02f+A_근호첨자높이*u/(sy*EM);
-      float c=.42f*EM*s,wall=(.54f+(up+.0806f)*.4807f)*EM*s-.09f*u-half;if(c>wall)c=wall;   // 꺾인 끝 위 가운데. 넓으면 오른쪽 빗금에서 물러난다
-      x0=fmx(x0,A_근호첨자앞*u-(c-half));mv(ix,x0+c-half-a,hook+A_근호첨자높이*u);}
+    if(ix&&ix->p1>ix->p0){float a,b;bear(ix,&a,&b);float half=(ix->w-a-b)/2,tp=ht<hook+A_근호첨자높이*u?ht:hook+A_근호첨자높이*u,by=tp-ixh;   // 숫자든 문자든 윗끝을 근호의 윗선에 맞춘다. 키 큰 근호에서는 꺾인 끝을 따라 내려온다
+      float c=.42f*EM*s,wall=(.54f+((by-y)/(sy*EM)+.0806f)*.4807f)*EM*s-A_근호첨자벽*u-half;if(c>wall)c=wall;   // 꺾인 끝 위 가운데. 넓으면 오른쪽 빗금에서 물러난다
+      x0=fmx(x0,A_근호첨자앞*u-(c-half));mv(ix,x0+c-half-a,by);}
     else ix=0;}
   else if(ix){float re=.413f*u;if(ix->w>re)x0=ix->w-re;mv(ix,x0+re-ix->w,(top-in.dn)/2+.036f*u);}
   float kk=l?k*1.053f:1,sw=1237*kk;put(0xe05c,x0,y,z,sy);
@@ -348,7 +354,7 @@ static It item0(int l){
   if(T(i,"limsup")||T(i,"liminf")){It r=limword("lim",l);It b=limword(T(i,"limsup")?"sup":"inf",l);r.w+=b.w;mv(&b,r.w-b.w,0);r.p1=np;return r;}
   if(T(i,"sqrt"))return root(operand(l),0,l);
   if(T(i,"root")){It a=operand(l);if(T(pos,"of")){pos++;
-      float f=DRAW[lv(l+1)],g=(air?A_근호첨자크기:A_색인크기)*SC[lv(l)];                          // 색인은 반 크기
+      float f=DRAW[lv(l+1)],lo=allxh(&a),g=(air?lo?A_근호첨자문자:A_근호첨자크기:A_색인크기)*SC[lv(l)];ixh=(lo?.443f:.668f)*g*EM;                          // 색인은 반 크기
       for(int q=a.p0;q<a.p1;q++){P[q].x*=g/SC[lv(l)];P[q].y*=g/SC[lv(l)];P[q].sx*=g/SC[lv(l)];P[q].sy*=g/SC[lv(l)];P[q].w*=P[q].g?1:g;P[q].h*=g;}
       a.w*=g/SC[lv(l)];(void)f;It b=operand(l);return root(b,&a,l);}
     return root(a,0,l);}

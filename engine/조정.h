@@ -44,7 +44,9 @@
 #define A_화살표틈첨자 .12f
 // 읽기 좋은 크기와 자리
 #define A_근호첨자크기 .60f
-#define A_근호첨자높이 .08f
+#define A_근호첨자문자 .70f                         // n, m은 키가 작아 숫자보다 크게 쓴다
+#define A_근호첨자높이 .60f                         // 꺾인 끝에서 첨자 윗끝까지의 한도
+#define A_근호첨자벽 .11f
 #define A_근호앞 .06f
 #define A_둘째첨자 .54f
 #define A_셋째첨자 .45f
@@ -54,3 +56,5 @@
 #define A_큰기호틈 .14f
 #define A_근호첨자앞 .18f                          // 2∛5가 2의 세제곱으로 보이지 않게
 #define A_막대틈 .14f
+#define A_프라임틈 .03f
+#define A_프라임틈높은글자 .10f
