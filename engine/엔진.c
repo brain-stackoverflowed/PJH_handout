@@ -13,11 +13,14 @@ typedef struct{unsigned char kind,scr,cap,isfunc,islim,low,lean;float w,up,dn,su
 static Prim P[MAXP];static int np;
 static char S[60000];static int TK[MAXT],TL[MAXT],nt,pos;static char TQ[MAXT];
 static It ST[MAXI];static int ns;
-static int upright,bold,full_line,depth,unknown,air,aug;
+static int upright,bold,full_line,depth,unknown,aug;
 static Ent HE;static char HK[24];
 #define EM 1100.f
-static const float SC[4]={1.f,.68f,.4624f,.314432f};
-static const float DRAW[4]={1.003f,.676f,.458f,.311f};       // 실제로 그려지는 크기
+static int air;                                   // 1이면 고른 간격과 읽기 좋은 크기, 0이면 한/글 그대로
+static const float SC0[4]={1.f,.68f,.4624f,.314432f},SC1[4]={1.f,.68f,A_둘째첨자,A_셋째첨자};
+static const float DR0[4]={1.003f,.676f,.458f,.311f},DR1[4]={1.003f,.676f,A_둘째첨자,A_셋째첨자};       // 실제로 그려지는 크기
+#define SC (air?SC1:SC0)
+#define DRAW (air?DR1:DR0)
 static const float LINE[4]={1125,750,525,375};
 static const float UPB[4]={953,640.5f,443,303.5f};
 static int lv(int l){return l>3?3:l;}
@@ -105,25 +108,39 @@ static int oper(It*c){                            // 0 아님, 1 이항 연산�
   const Uni*v=uni(g);return v&&(v->k==1||v->k==2)?v->k:c->kind==K_BIN?1:c->kind==K_REL?2:0;}
 static int isgap(It*c){return c->kind==K_THIN||c->kind==K_SPACE||c->kind==K_SWITCH;}
 static void snug(It*r){                           // 홀로 쓰는 기호(△, ∠, ∞, °)의 칸을 획에 맞춘다
-  if(!air||r->kind==K_REL||oper(r)||r->p1!=r->p0+1)return;
+  if(!air)return;
+  if(r->kind==K_PRIME&&r->p1>r->p0){float a,b,u=EM*P[r->p0].sx,q=.03f*u;bear(r,&a,&b);for(int i=r->p0;i<r->p1;i++)P[i].x+=q-a;r->w+=2*q-a-b;return;}
+  if(r->kind==K_REL||oper(r)||r->p1!=r->p0+1)return;
   int g=P[r->p0].g;if(g!=0xe0c8&&(g<0x2190||g>=0x2c00)||isdots(g))return;
   float lo,hi,m=A_홀로*EM*P[r->p0].sx;bear(r,&lo,&hi);P[r->p0].x+=m-lo;r->w+=2*m-lo-hi;}
 static int ismark(It*c){return c&&c->p1==c->p0+1&&(P[c->p0].g==0x25cb||P[c->p0].g==0xd7);}   // ○, ×
+static int after(It*c){return c->kind==K_FUNC||c->isfunc?1:(c->kind==K_LIM||c->kind==K_BIG||c->kind==K_INT)&&c->lean!=2?2:0;}   // 뒤의 항을 띄워야 하는 것: 1 sin, log  2 lim, ∑, ∫
+static int takes(It*c){                           // sin, ∑ 뒤에 와서 그 항이 되는 것
+  if(oper(c)||isgap(c)||c->kind==K_OPEN||c->kind==K_CLOSE||c->kind==K_COMMA||c->kind==K_PRIME||c->p1<=c->p0)return 0;
+  if(c->kind==K_LR){for(int i=c->p0;i<c->p1;i++)if(P[i].g==0xe101)return 1;return 0;}
+  return 1;}
 static float BL[MAXI],BH[MAXI];                    // 줄에 놓인 덩이마다 bear로 잰 값. 덩이를 옮기기 전에 잰다
 static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연산자나 괄호이면 앞뒤 간격을 고쳐 정한다
   It*c=a+i,*b=i?c-1:0,*d=i+1<n?c+1:0;float u=EM*SC[lv(l)],lo=BL[i],hi=BH[i];int o=oper(c),bo=b?oper(b):0,dn=d?oper(d):0;
   if(o==1&&(ismark(b)||ismark(d))&&P[c->p0].g==0xd7){     // ○×○처럼 늘어놓은 표시
     *left=b&&b->kind!=K_OPEN&&b->kind!=K_COMMA?2*A_홀로*u-lo-BH[i-1]:0;*right=d&&ismark(d)&&P[d->p0].g!=0xd7?2*A_홀로*u-hi-BL[i+1]:0;return;}
   if(o){
-    int arrow=l&&P[c->p0].g>=0x2190&&P[c->p0].g<0x2200;   // lim 밑의 x→0은 붙여 쓴다
-    if(arrow)return;
-    float G=(o==1?(l?A_연산자틈첨자:A_연산자틈):(l?A_관계틈첨자:A_관계틈))*u;
+    int arrow=l&&P[c->p0].g>=0x2190&&P[c->p0].g<0x2200;   // lim 밑의 x→0은 좁게 띄운다
+    float G=(arrow?A_화살표틈첨자:o==1?(l?A_연산자틈첨자:A_연산자틈):(l?A_관계틈첨자:A_관계틈))*u;
     int two=b&&!bo&&b->kind!=K_OPEN&&b->kind!=K_COMMA;                // 앞에 항이 있다
     if(two)*left=G-lo-(isgap(b)?0:BH[i-1])+(!l&&o==1&&b->kind==K_SYM&&P[b->p0].g==0xe04d?.125f*u:0);   // { y | -1 < y }의 세로줄 뒤
     if(d&&d->kind!=K_CLOSE&&d->kind!=K_COMMA&&(two||o==2)&&!(o==2&&dn==2))*right=G-hi-(isgap(d)?0:BL[i+1]);
     return;}
   if(bo&&c->kind!=K_COMMA)*left=0;                                 // 연산자가 이미 띄웠다
   if(dn&&c->kind!=K_COMMA)*right=0;
+  if(b&&after(b)&&takes(c))*left=0;                               // 앞의 함수나 큰 기호가 이미 띄웠다
+  else if((c->kind==K_FUNC||c->isfunc)&&b&&takes(b))*left=A_함수틈*u-lo-BH[i-1];
+  if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈:A_큰기호틈)*u-hi-BL[i+1];
+  if(after(c)==2&&d&&d->kind==K_OPEN)*right=A_큰기호틈*u-hi-BL[i+1];
+  if(b&&after(b)==2&&c->kind==K_OPEN)*left=0;
+  if(c->kind==K_PRIME&&b&&!isgap(b))*left=.03f*u-lo-BH[i-1];
+  if(c->kind==K_OPEN&&b&&takes(b)&&!after(b))*left=fmx(*left,.07f*u-lo-BH[i-1]);   // F(처럼 윗부분이 넘어온 글자
+  if(c->kind==K_OPEN&&b&&b->kind==K_PRIME)*left=.08f*u-lo-BH[i-1];
   if(c->kind==K_OPEN&&d&&!isgap(d)&&d->kind!=K_CLOSE)*right=A_괄호틈*u-hi-BL[i+1];
   if(c->kind==K_CLOSE&&b&&!isgap(b)&&b->kind!=K_OPEN&&!bo)*left=A_괄호틈*u-lo-BH[i-1];
 }
@@ -204,16 +221,23 @@ static int dcode(int i,int close){
   if(T(i,"||")||T(i,"VERT"))return'N';if(T(i,"|")||T(i,"vert")||T(i,"LINE"))return'|';if(T(i,"<")||T(i,"langle"))return'<';if(T(i,">")||T(i,"rangle"))return'>';
   if(Tci(i,"lfloor"))return'F';if(Tci(i,"rfloor"))return'f';if(Tci(i,"lceil"))return'C';if(Tci(i,"rceil"))return'c';(void)close;if(i<nt&&!TQ[i]){int u;u8(S+TK[i],&u);if(u>=0x80||u=='/')return u==0x2016||u==0x2225?'N':u==0x27e8?'<':u==0x27e9?'>':u==0x230a?'F':u==0x230b?'f':u==0x2308?'C':u==0x2309?'c':u;}if(i<nt&&TQ[i]==1&&S[TK[i]]=='\\')return'\\';return'.';}
 static It fence(int o,It in,int c,int l){
-  It r=mk(K_LR,0,l);float w=delim(o,0,in.up,in.dn,l,0);mv(&in,w,0);w+=in.w+(air&&in.lean?.07f*EM*SC[lv(l)]:0);w+=delim(c,w,in.up,in.dn,l,1);
+  It r=mk(K_LR,0,l);
+  if(air){                                        // 안쪽 틈을 획에서 재어 양쪽을 같게, 바깥 빈칸은 조금만 남긴다
+    float u=EM*SC[lv(l)],a,b,q=(o=='|'||o=='N'?A_막대틈:A_괄호틈)*u,m=(o=='|'||o=='N'?A_막대틈-.04f:A_홀로)*u;bear(&in,&a,&b);int e0=in.p1;
+    It O=mk(K_LR,0,l),C;O.w=delim(o,0,in.up,in.dn,l,0);O.p0=e0;O.p1=np;C=mk(K_LR,0,l);C.w=delim(c,0,in.up,in.dn,l,1);C.p1=np;
+    float x=0,y,z;if(O.p1>O.p0){bear(&O,&y,&z);mv(&O,m-y,0);x=m-y+O.w-z+q-a;}
+    mv(&in,x,0);x+=in.w;if(C.p1>C.p0){bear(&C,&y,&z);x+=q-b-y;mv(&C,x,0);x+=C.w-z+m;}
+    r.w=x;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
+  float w=delim(o,0,in.up,in.dn,l,0);mv(&in,w,0);w+=in.w+(air&&in.lean?.07f*EM*SC[lv(l)]:0);w+=delim(c,w,in.up,in.dn,l,1);
   r.w=w;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
-static float letterw(const Ent*e,int l){return e->w[lv(l)];}
+static float letterw(const Ent*e,int l){return air&&l>1?e->w[0]*SC[lv(l)]:e->w[lv(l)];}
 static It glyph(const Ent*e,int l){
   float z=DRAW[lv(l)];It r=mk(e->kind,letterw(e,l),l);if(!e->g)unknown=1;
   if(e->g==-3){for(int i=0;i<3;i++)put(0xe053,i*r.w/3,0,z,z);r.p1=np;return r;}
   if(e->g){float dy=0;int g=e->g;
     if((g>=0xe044&&g<=0xe04f)||g==0xe052||g==0xe053||g==0xe055||g==0xe056)dy=A_연산자올림*EM*SC[lv(l)];
     if(g<128)dy=A_로만올림*EM*SC[lv(l)];
-    float dx=0;if(g==0xe050){dy=.1f*EM*SC[lv(l)];dx=.08f*EM*SC[lv(l)];}
+    float dx=0;if(g==0xe050){dy=.1f*EM*SC[lv(l)];dx=.08f*EM*SC[lv(l)];if(air){dy=A_프라임높이*EM*SC[lv(l)];z*=A_프라임크기;}}
     if(g==0x2208||g==0x220b||g==0x2225||g==0x21c4||g==0x2135||g==0x2020||g==0x2021||g==0x3a9||g==0x2211||g==0x222b||g==0x222e){dy=.1f*EM*SC[lv(l)];r.up+=dy;r.dn+=dy;}
     Prim*p=put(g,dx,dy,z,z);if(g>=0xe000&&g<=0xe019)p->sk=A_기울기;
     if(bold){p->w=1;if((g>=0xe0e5&&g<=0xe0fe)||(g>=0xe000&&g<=0xe03d))r.w+=75*SC[lv(l)];}
@@ -262,7 +286,12 @@ static It operand(int l){It a=arg(l);return attach(a,l);}
 static It root(It in,It*ix,int l){
   float k=SC[lv(l)],u=EM*k;It r=mk(K_STRUCT,0,l);float top=in.up+.15f*u,ht=top-A_근호위*u,hb=-in.dn+(l?-.018f:in.dn>.25f*u?.048f:.018f)*u;
   const BB*b=bb(0xe05c);float sy=(ht-hb)/((b->y1-b->y0)*EM),y=ht-b->y1*EM*sy,z=l?DRAW[lv(l)]*.985f:DRAW[0],x0=0;
-  if(ix){float re=.413f*u;if(ix->w>re)x0=ix->w-re;mv(ix,x0+re-ix->w,(top-in.dn)/2+.036f*u);}
+  if(air){float s=l?z/DRAW[0]:1,hook=y+.3171f*EM*sy;x0=-(.2246f*EM*s-A_근호앞*u);   // 근호 앞의 빈칸을 줄인다
+    if(ix&&ix->p1>ix->p0){float a,b;bear(ix,&a,&b);float half=(ix->w-a-b)/2,up=.3171f+.02f+A_근호첨자높이*u/(sy*EM);
+      float c=.42f*EM*s,wall=(.54f+(up+.0806f)*.4807f)*EM*s-.09f*u-half;if(c>wall)c=wall;   // 꺾인 끝 위 가운데. 넓으면 오른쪽 빗금에서 물러난다
+      x0=fmx(x0,A_근호첨자앞*u-(c-half));mv(ix,x0+c-half-a,hook+A_근호첨자높이*u);}
+    else ix=0;}
+  else if(ix){float re=.413f*u;if(ix->w>re)x0=ix->w-re;mv(ix,x0+re-ix->w,(top-in.dn)/2+.036f*u);}
   float kk=l?k*1.053f:1,sw=1237*kk;put(0xe05c,x0,y,z,sy);
   mv(&in,x0+A_근호안*EM*kk,0);rule(x0+A_근호줄*EM*kk,ht-A_줄굵기*u/2,sw+in.w-(A_근호줄+.02f)*EM*kk,A_줄굵기*u);
   r.w=x0+sw+in.w;r.up=top;r.dn=in.dn;r.room=.15f*u;return r;}
@@ -308,7 +337,7 @@ static It limword(const char*w,int l){float k=SC[lv(l)];It r=mk(K_LIM,0,l);float
 static It item0(int l){
   int i=pos++;int p0=np;
   if(TQ[i]==1)return text(i,l);
-  if(TQ[i]==2){const Ent*e=find("'",1);It a=glyph(e,l),b=glyph(e,l);mv(&b,.139f*EM*SC[lv(l)],0);a.w=300*SC[lv(l)];a.p1=np;return a;}
+  if(TQ[i]==2){const Ent*e=find("'",1);It a=glyph(e,l),b=glyph(e,l);mv(&b,.139f*(air?A_프라임크기:1)*EM*SC[lv(l)],0);a.w=300*SC[lv(l)];a.p1=np;return a;}
   if(T(i,"{")){It r=row(l,'}');if(T(pos,"}"))pos++;r.kind=K_GROUP;return r;}
   if(Tci(i,"rm")){upright=1;return mk(K_SWITCH,0,l);}
   if(Tci(i,"it")){upright=0;bold=0;return mk(K_SWITCH,0,l);}
@@ -319,7 +348,7 @@ static It item0(int l){
   if(T(i,"limsup")||T(i,"liminf")){It r=limword("lim",l);It b=limword(T(i,"limsup")?"sup":"inf",l);r.w+=b.w;mv(&b,r.w-b.w,0);r.p1=np;return r;}
   if(T(i,"sqrt"))return root(operand(l),0,l);
   if(T(i,"root")){It a=operand(l);if(T(pos,"of")){pos++;
-      float f=DRAW[lv(l+1)],g=A_색인크기*SC[lv(l)];                          // 색인은 반 크기
+      float f=DRAW[lv(l+1)],g=(air?A_근호첨자크기:A_색인크기)*SC[lv(l)];                          // 색인은 반 크기
       for(int q=a.p0;q<a.p1;q++){P[q].x*=g/SC[lv(l)];P[q].y*=g/SC[lv(l)];P[q].sx*=g/SC[lv(l)];P[q].sy*=g/SC[lv(l)];P[q].w*=P[q].g?1:g;P[q].h*=g;}
       a.w*=g/SC[lv(l)];(void)f;It b=operand(l);return root(b,&a,l);}
     return root(a,0,l);}
