@@ -1,6 +1,6 @@
 [package]
 name = "pjh-handout"
-version = "4.2.4"
+version = "4.4.0"
 entrypoint = "pjh_hdout.typ"
 authors = ["brain-stackoverflowed"]
 license = "MIT"

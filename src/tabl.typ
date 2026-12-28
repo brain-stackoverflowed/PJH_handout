@@ -27,9 +27,8 @@
   let a = cells.pos()
   let fr = (fill_row,).flatten()
   if calc.rem(a.len(), 3) != 0 { panic("단서는 [보이는 것][떠올릴 것][예] 세 칸씩입니다") }
-  make_block(slot: "wide", context {
-    let s = st_conf.get()
-    pad(left: -s.body_x, {
+  make_block(slot: "wide", {
+    make_wide({
       draw_sep
       for (i, r) in a.chunks(3).enumerate() {
         let c = r.map(get_fill)
