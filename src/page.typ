@@ -6,7 +6,7 @@
 #import "text.typ": *
 #import "layout.typ": *
 
-#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, body) = {
+#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
   let font_val = get_font(mathfont)
   let sheet = paper_table.at(paper, default: none)
   if sheet == none { panic("paper는 A4, B5, A5 가운데 하나입니다") }
@@ -29,6 +29,8 @@
       let p = here().page()
       let names = query(heading).filter(h => h.location().page() == p and h.outlined)
       let names = if names.any(h => h.level == 2) { names.filter(h => h.level == 2) } else { names }
+      // 새 소주제가 없는 쪽에는 이어지는 소주제를 적는다
+      if names.len() == 0 { let past = query(heading.where(level: 2, outlined: true)).filter(h => h.location().page() < p); if past.len() > 0 { names = (past.last(),) } }
       let info = text_small(names.map(h => fmt_oneline(get_parts(h.body).filter(x => not is_mark(x)).join())).join(" · "))
       let num = text(..fmt_line(9.5pt), fill: clr_sub)[#p/#counter(page).final().at(0)]
       place(bottom + left, dx: margin_x, dy: -20mm, box(width: page_w, if calc.odd(p) { info; h(1fr); num } else { num; h(1fr); info }))
@@ -67,7 +69,7 @@
   show footnote.entry: set text(..fmt_line(8pt, lead: 4.5mm), fill: clr_sub)
   show link: set text(fill: ink)
   st_conf.update(s)
-  build(body)
+  build(new_page: new_page, body)
 }
 #let page_cover(num, title, desc) = { metadata((pjh: "page")); context {
   let s = st_conf.get()

@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.2.4\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.2.4/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.2.4/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.4.0\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.4.0/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.4.0/` |
 
 ```typ
-#import "@local/pjh-handout:4.2.4": *
+#import "@local/pjh-handout:4.4.0": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 
@@ -148,7 +148,7 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 가이드 | 시스템과 다른 값 | 버전 | 상태 |
 |---|---|---|---|
-| **유인물 A4** | 없음 | v4.2 | 작성됨 |
+| **유인물 A4** | 없음 | v4.4 | 작성됨 |
 | **교재 A4** | 한국사만 포인트 색 2종, 숫자 글꼴 | - | 예시만 있음 |
 | **교재 B5** | 종이 182 × 257, 칸 수 6 | - | 예시만 있음 |
 | **전자책 A5** | 종이 148 × 210, 칸 수 5 | - | 예시만 있음 |
@@ -1929,6 +1929,7 @@ $partial f$, $nabla times F$, $RR$, $hat(x)$, $forall epsilon > 0$
 | `comp_ans[답][답]` | `start=1` |
 | `comp_src[이름][원문][해석]` | 원문은 명조체로 표시됨 |
 | `comp_tip[글]` | 한 쪽에 하나만 권장 |
+| `text_ans[답]` | 문제 바로 아래에 쓰는 답 |
 
 #### `diag_` 도식과 그래프
 
@@ -1946,6 +1947,7 @@ $partial f$, $nabla times F$, $RR$, $hat(x)$, $forall epsilon > 0$
 |---|---|
 | `tabl_cmpr(열)[칸][칸]` | `fill_row` `fill_col`. 열의 수 또는 폭의 목록을 지정 |
 | `tabl_clue[단서][방법][예시]` | `fill_row` |
+| `tabl_goal[목표][목표]` | 첫 장의 목차. 소주제 이름과 쪽은 원고에서 읽음 |
 | `text_small[글]` `text_orig[글]` | 작은 보조 설명, 명조체 원문 |
 | `text_mark("글")` `text_exam` | 소주제 옆의 표시 |
 | ``math_tex(`식`)`` `math_hwp("식")` | `size=1em`. `math_hwp`는 `air=false`도 받음 |
@@ -1969,7 +1971,8 @@ flowchart RL
 |---|---|---|---|
 | 문서 | `pjh_hdout.typ` `pjh_note.typ` | 박스 라벨, 문서별 기본값 | 화면에 그리는 코드 |
 | 공통 | `pjh.typ` | 외부에 공개할 명령어 목록 | 특정 과목이나 용도에만 쓰는 기능 |
-| 컴포넌트 | `src/page` `comp` `diag` `tabl` | 컴포넌트를 그리는 코드 | 새로운 길이, 색, 굵기 값 |
+| 컴포넌트 | `src/page` `comp` `diag` `tabl` | 컴포넌트를 그리는 코드 | 새로운 길이, 색, 굵기 값. 둘 이상이 쓰는 모양은 `src/text`에 한 번만 정의 |
+| 과목별 그림 | `src/draw` `stat` | 좌표 그림, 확률과 통계의 기호와 표. 원고에서 따로 불러옴 | 한 원고에서만 쓰는 함수 |
 | 배치 | `src/layout` `text` | 줄, 간격, 번호, 회색 배경 처리 | 특정 컴포넌트의 이름 |
 | 설정값 | `src/tokens` `fonts` `config` | 길이, 색, 굵기, 글꼴 | 화면에 그리는 코드 |
 | 엔진 | `src/hwpeq` `engine/` | 수식 조판 | 유인물에 관한 기능 |
