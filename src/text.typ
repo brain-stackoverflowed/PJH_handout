@@ -1,0 +1,60 @@
+// 글: 줄 높이, 작은 글, 밑줄, 줄바꿈
+#import "tokens.typ": *
+#import "fonts.typ": font_src
+
+// 글줄: 크기와 행간을 주면 줄 상자가 정확히 행간 높이가 된다
+#let fmt_line(size, lead: len_line) = {
+  let rest = (lead - size * 1.193) / 2
+  (size: size, top-edge: rest + size * 0.952, bottom-edge: -(rest + size * 0.241))
+}
+// 옮겨 온 원문. 바탕체
+#let text_orig(body) = text(font: font_src, body)
+#let text_small(body) = text(..fmt_line(8pt), fill: clr_sub, body)
+// 찾아가는 번호: 쪽 머리와 꼬리, 문제 번호, 정답 번호
+#let text_num(b) = text(region: "XX", b)
+// 소주제 이름 뒤에 붙는 딱지: #text_mark("실전")
+#let text_mark(name) = metadata((mark: name))
+#let is_mark(x) = x.func() == metadata and type(x.value) == dictionary and "mark" in x.value
+#let draw_rule(wght, clr) = place(top + left, dy: -wght / 2, line(length: 100%, stroke: wght + clr))
+#let draw_sep = block(width: 100%, height: 0pt, above: 0pt, below: 0pt, draw_rule(thk_row, clr_line))
+// 글은 조각으로 나누고, 표나 grid는 한 덩어리로 둔다
+#let seq = [a *b*].func()
+#let styled = [#set text(size: 1pt); a].func()
+#let get_parts(it) = if it.func() == seq { it.children } else { (it,) }
+// #set을 쓰면 그 뒤가 styled로 싸인다. 속을 본다
+#let get_core(x) = if x.func() == styled { get_core(x.child) } else { x }
+#let fmt_oneline(it) = { show linebreak: none; it }
+// 어절이 쪼개지지 않게 한글과 이웃 글자를 붙인다
+#let re_hangul = regex("[가-힣]")
+#let fmt_glue(t) = {
+  let c = t.clusters(); let o = c.at(0)
+  for i in range(1, c.len()) { o += if c.at(i - 1).trim() != "" and c.at(i).trim() != "" and (c.at(i - 1).contains(re_hangul) or c.at(i).contains(re_hangul)) { "\u{2060}" }; o += c.at(i) }
+  o
+}
+// 밑줄: 글과 수식 아래를 끊지 않고 잇는다
+#let fmt_under(b) = {
+  let len_col(x) = context { let w = measure(x).width; box({ place(bottom + left, dy: -0.55mm, line(length: w, stroke: thk_under + clr_text)); x }) }
+  let glued = false
+  for x in get_parts(b) {
+    if x == [ ] { len_col([~]); glued = false }
+    else if x.has("text") {
+      let words = x.text.split(" ")
+      for (i, w) in words.enumerate() {
+        let is_last = i == words.len() - 1
+        if w != "" { if i == 0 and glued { sym.wj }; len_col(w + if not is_last { [~] }) } else if not is_last { len_col([~]) }
+      }
+      glued = not x.text.ends-with(" ")
+    } else { if glued { sym.wj }; len_col(x); glued = true }
+  }
+}
+// 최소 높이가 있는 가운데 맞춤 줄
+#let make_row(min_h, ncol, ..cells) = block(above: 0pt, below: 0pt, grid(
+  columns: (0pt, ..ncol), align: horizon, box(width: 0pt, height: min_h), ..cells))
+// 컴포넌트의 겉. slot은 "body"(본문 자리에만)와 "wide"(제목 자리부터)
+#let make_block(slot: "body", split: false, body) = {
+  metadata((pjh: slot))
+  context block(above: par.spacing, below: par.spacing, breakable: if type(split) == function { split() } else { split }, width: 100%, body)
+}
+// 원하는 곳에 넣는 회색 가로선: #comp_line
+#let comp_line = { metadata((pjh: "line")); block(above: len_in, below: len_in, width: 100%, height: 0pt, draw_rule(thk_row, clr_line)) }
+#let get_slot(x) = if x.func() == seq and x.children.len() > 0 and x.children.at(0).func() == metadata and type(x.children.at(0).value) == dictionary { x.children.at(0).value.at("pjh", default: none) }

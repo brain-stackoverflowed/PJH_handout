@@ -1,0 +1,94 @@
+// comp_: 박스와 문제. 머리 이름은 문서마다 pjh_*.typ에서 정한다
+#import "tokens.typ": *
+#import "fonts.typ": *
+#import "text.typ": *
+#import "layout.typ": *
+
+// 박스 머리. 이름이 길면 5mm씩 넓어지고 40mm까지 된다
+#let make_label(kind, head) = context {
+  let s = st_conf.get()
+  let bg = (solid: s.accent, gray: clr_sub, dark: clr_text, line: white).at(kind)
+  let clr = if kind == "line" { s.ink } else { white }
+  let txt = text(..fmt_line(8pt), weight: 700, fill: clr, head)
+  let wid = calc.max(len_col, calc.ceil((measure(txt).width + 3mm) / len_unit) * len_unit)
+  if wid > len_col * 2 { panic("박스 머리 이름이 너무 깁니다. 한글 14자쯤까지 됩니다") }
+  box(width: wid, height: len_line, fill: bg, {
+    if kind == "line" { place(dx: thk_box / 2, dy: thk_box / 2, rect(width: wid - thk_box, height: len_line - thk_box, stroke: thk_box + s.accent)) }
+    align(center + horizon, txt)
+  })
+}
+// 모든 박스의 바탕
+//   head   머리 이름. 아무 글이나 된다
+//   kind   "solid" 포인트 면, "gray" 회색 면, "line" 테두리
+//   num    true면 같은 머리 이름끼리 1, 2, 3을 붙인다
+//   sep    false면 단계 사이의 회색 선을 저절로 긋지 않는다. 선은 #comp_line으로 넣는다
+//   cond_head  조건 앞에 붙는 말
+//   칸     [본문] / [이름][본문] / [이름][조건][본문]
+#let comp_box(head, kind: "solid", num: false, sep: true, cond_head: auto, pad_y: auto, ..args) = {
+  if type(head) != str { panic("comp_box의 첫 칸은 머리 이름입니다: #comp_box(\"정리\")[이름][본문]") }
+  if kind not in ("solid", "gray", "line") { panic("kind는 solid, gray, line 가운데 하나입니다") }
+  let a = args.pos()
+  if a.len() == 0 { panic("박스에 본문이 없습니다") }
+  let cnt = counter("box-" + head)
+  let tag = if num { context [#head #cnt.display()] } else { head }
+  if a.len() > 3 { panic("박스는 [이름][조건][본문] 세 칸까지입니다") }
+  let body = a.last()
+  let name = if a.len() > 1 { a.at(0) }
+  let cond = if a.len() > 2 { a.at(1) }
+  let inner = { set par(spacing: len_in); make_rows(body, sep: sep, pad_y: pad_y) }
+  // 반 쪽보다 길면 쪽을 넘어 이어진다
+  let split = () => measure(block(width: len_body, inner)).height > st_conf.get().page_h / 2
+  make_block(slot: "wide", split: split, { if num { cnt.step() }; context {
+    let s = st_conf.get()
+    let clr = if kind == "gray" { clr_sub } else { s.accent }
+    let lft = if s.stacked { s.body_x } else { s.body_x - len_unit }
+    let cond_txt = if cond != none { text(..fmt_line(8pt), fill: clr_sub, { text(weight: 600, if cond_head == auto { get_word("cond") } else { cond_head }); h(1.5mm); cond }) }
+    pad(left: -lft, {
+      draw_rule(thk_box, clr)
+      if s.stacked {
+        stack(spacing: len_in,
+          grid(columns: 3, column-gutter: len_unit, make_label(kind, tag), text(weight: 700, fmt_oneline(name)), fmt_oneline(cond_txt)),
+          pad(left: lft, inner))
+      } else {
+        grid(columns: (lft - len_unit, len_body), column-gutter: len_unit, {
+          stack(make_label(kind, tag), if name != none { v(len_in); block(width: 100%, text(weight: 700, name)) }, if cond != none { v(len_in); block(width: 100%, cond_txt) }, if name != none { v(1.5mm) })
+        }, inner)
+      }
+      place(bottom + left, dy: thk_box / 2, line(length: 100%, stroke: thk_box + clr))
+    })
+  } })
+}
+// 선 없는 말. 머리 이름과 본문만 있다
+#let comp_note(head, body) = make_block(slot: "wide", context {
+  let s = st_conf.get()
+  if s.stacked { stack(spacing: len_in, pad(left: -s.body_x, make_label("dark", head)), body) }
+  else { pad(left: -(s.body_x - len_unit), grid(columns: (s.body_x - len_unit * 2, len_body), column-gutter: len_unit, make_label("dark", head), body)) }
+})
+// 문제 박스와 그 아래의 해설
+#let comp_solv(head, sol_head: auto, uses_head: auto, uses: none, src, prob, expl) = {
+  metadata((pjh: "wide"))
+  let is_steps = get_parts(expl).any(x => x.func() == terms.item)
+  context {
+    let is_tall = measure(block(width: len_body, { prob; make_rows(edge: false, expl) })).height > st_conf.get().page_h / 2
+    block(above: par.spacing, below: par.spacing, breakable: is_tall, width: 100%, {
+    set par(spacing: len_in)
+    comp_box(head, kind: "line", num: true, pad_y: len_in, src, prob)
+    block(above: len_in, width: 100%, context {
+      let s = st_conf.get()
+      let name = text(weight: 700, fill: s.ink, if sol_head == auto { get_word("sol") } else { sol_head })
+      let inner = { make_rows(edge: false, expl); if uses != none { block(above: len_in, text_small({ text(weight: 600, if uses_head == auto { get_word("uses") } else { uses_head }); h(1.5mm); uses })) } }
+      let indent = if s.stacked and s.body_x < len_unit { len_unit } else { 0mm }
+      let hgt = measure(block(width: len_body - indent, inner)).height
+      let sol = if is_tall { block(width: 100%, stroke: (left: thk_bar + s.accent), outset: (left: len_barsol), inner) } else { place(top + left, dx: -len_barsol, rect(width: thk_bar, height: hgt, fill: s.accent)); inner }
+      if s.stacked { stack(spacing: len_in, pad(left: -s.body_x, name), pad(left: indent, sol)) }
+      else { place(top + left, dx: -(s.body_x - len_unit), dy: if is_steps { len_in } else { 0mm }, name); sol }
+    })
+  }) }
+}
+// 번호가 이어지는 문제
+#let comp_prob(start: 1, body) = make_block(split: true, {
+  let a = get_parts(body).filter(x => x.func() == enum.item)
+  for (i, x) in a.enumerate() {
+    block(above: if i == 0 { 0pt } else { len_gap }, below: 0pt, breakable: false, grid(columns: (len_unit * 2, 1fr), text_num(text(fill: clr_sub)[(#(start + i))]), x.body))
+  }
+})

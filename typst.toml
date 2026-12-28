@@ -1,0 +1,16 @@
+[package]
+name = "pjh-handout"
+version = "4.1.0"
+entrypoint = "pjh_hdout.typ"
+authors = ["brain-stackoverflowed"]
+license = "MIT"
+description = "Korean study handouts and lecture notes on a strict 5 mm grid."
+keywords = ["handout", "korean", "lecture-notes", "worksheet", "유인물"]
+categories = ["report", "layout"]
+compiler = "0.13.0"
+exclude = ["docs", "examples", "fonts", "start.typ"]
+
+[template]
+path = "template"
+entrypoint = "main.typ"
+thumbnail = "docs/images/start.png"
