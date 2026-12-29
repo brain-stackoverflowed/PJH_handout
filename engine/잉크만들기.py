@@ -2,6 +2,7 @@
 #   pip install fonttools && python3 engine/잉크만들기.py
 import pathlib
 from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
 here = pathlib.Path(__file__).resolve().parent
@@ -39,3 +40,32 @@ for c, u in sorted(code.items()):
     lines.append("{%d,%d,{%s},{%s},{%s}},\n" % (c, u, *(",".join(str(round(v)) for v in col) for col in zip(box(cmap[u]), box(alt[0]), box(alt[1])))))
 (here / "작은글자.h").write_text("// 자동 생성: 잉크만들기.py\ntypedef struct{unsigned short g;int u;short w[3],x0[3],x1[3];}Opt;static const Opt OPT[]={\n" + "".join(lines) + "};\n#define NOPT (int)(sizeof OPT/sizeof OPT[0])\n", encoding="utf-8")
 print(len(lines))
+
+# 윤곽.h: 글자의 높이마다 획의 왼쪽 끝과 오른쪽 끝. 첨자와 이웃 글자를 획의 모양을 따라 띄우는 데 쓴다
+LOW, STEP, BANDS = -300, 100, 14                # 높이 -300부터 100씩 14칸. 획이 없는 칸은 왼쪽 32000, 오른쪽 -32000
+class Outline(BasePen):
+    def __init__(self, glyphs, slant): super().__init__(glyphs); self.slant = slant; self.L = [32000] * BANDS; self.R = [-32000] * BANDS
+    def dot(self, x, y):
+        i = min(max(int((y - LOW) // STEP), 0), BANDS - 1); x += self.slant * y
+        self.L[i] = min(self.L[i], round(x)); self.R[i] = max(self.R[i], round(x))
+    def _moveTo(self, p): self.first = p
+    def _lineTo(self, p):
+        a = self._getCurrentPoint(); n = max(1, int(abs(p[1] - a[1]) // 20))
+        for k in range(n + 1): self.dot(a[0] + (p[0] - a[0]) * k / n, a[1] + (p[1] - a[1]) * k / n)
+    def _curveToOne(self, b, c, d):
+        a = self._getCurrentPoint()
+        for k in range(25):
+            t = k / 24; s = 1 - t; self.dot(*(s**3 * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * c[i] + t**3 * d[i] for i in (0, 1)))
+    def _closePath(self):
+        if self._getCurrentPoint() != self.first: self._lineTo(self.first)
+shape = {}
+for name in ("PJHSuneungMath_Mid.otf", "PJHOpenEQ-Regular.otf"):
+    font = TTFont(here.parent / "fonts" / name); glyphs = font.getGlyphSet(); cmap = font.getBestCmap()
+    swap = code if name.startswith("PJHSuneung") else {}
+    for c in ink:
+        if (name.startswith("PJHOpen") and c in code) or cmap.get(swap.get(c, c)) is None: continue
+        pen = Outline(glyphs, SLANT if 0xe000 <= c <= 0xe019 and c not in code else 0); glyphs[cmap[swap.get(c, c)]].draw(pen)
+        shape[c] = pen.L, pen.R
+rows = "".join("{%d,{%s},{%s}},\n" % (c, ",".join(map(str, a)), ",".join(map(str, b))) for c, (a, b) in sorted(shape.items()))
+(here / "윤곽.h").write_text("// 자동 생성: 잉크만들기.py\ntypedef struct{unsigned short u;short L[%d],R[%d];}Shape;static const Shape SHAPE[]={\n" % (BANDS, BANDS) + rows + "};\n#define NSHAPE (int)(sizeof SHAPE/sizeof SHAPE[0])\n", encoding="utf-8")
+print(len(shape))
