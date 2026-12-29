@@ -6,8 +6,9 @@ enum{K_ORD,K_DIGIT,K_BIN,K_REL,K_OPEN,K_CLOSE,K_COMMA,K_PRIME,K_SYM,K_BIG,K_INT,
 #include "기호.h"
 #include "잉크.h"
 #include "작은글자.h"
+#include "윤곽.h"
 typedef struct{int g,o,ol;float x,y,sx,sy,sk,w,h;}Prim;           // g=0: 줄(w,h)
-typedef struct{unsigned char kind,scr,cap,isfunc,islim,low,lean;float w,up,dn,sup,sub,room;int p0,p1;}It;
+typedef struct{unsigned char kind,scr,cap,isfunc,islim,low,lean,ends;float w,up,dn,sup,sub,room;int p0,p1;}It;
 #define MAXP 20000
 #define MAXT 12000
 #define MAXI 6000
@@ -47,7 +48,7 @@ static Prim*put(int g,float x,float y,float sx,float sy){if(np>=MAXP)np=MAXP-1;P
 static void seg(float x,float y,float dx,float dy,float th){Prim*p=put(-1,x,y,th,0);p->w=dx;p->h=dy;}
 static void rule(float x,float yc,float w,float h){Prim*p=put(0,x,yc,1,1);p->w=w;p->h=h;}
 static void mv(It*a,float dx,float dy){for(int i=a->p0;i<a->p1;i++){P[i].x+=dx;P[i].y+=dy;}}
-static It mk(int k,float w,int l){It a;a.kind=k;a.scr=a.cap=a.isfunc=a.islim=a.low=a.lean=0;a.room=0;a.w=w;l=lv(l);a.up=UPB[l];a.dn=LINE[l]-UPB[l];a.sup=a.sub=0;a.p0=a.p1=np;return a;}
+static It mk(int k,float w,int l){It a;a.kind=k;a.scr=a.cap=a.isfunc=a.islim=a.low=a.lean=a.ends=0;a.room=0;a.w=w;l=lv(l);a.up=UPB[l];a.dn=LINE[l]-UPB[l];a.sup=a.sub=0;a.p0=a.p1=np;return a;}
 static float tall(It*a){return a->up+a->dn;}
 static float mid(int l){l=lv(l);return UPB[l]-LINE[l]/2;}
 static float bsz(int l){static const float z[4]={1100,748,509,346};return z[lv(l)];}
@@ -102,6 +103,24 @@ static void bear(It*c,float*lo,float*hi){          // 칸의 왼쪽 끝과 오�
     else if(p->g>0){const Ink*k=ink(p->g);x0=p->x+(k?k->x0:40)*1.1f*p->sx;x1=p->x+(k?k->x1:p->g>=0x2e80?830:460)*1.1f*p->sx;}
     if(x0<a)a=x0;if(x1>b)b=x1;}
   if(a>b)a=b=0,*lo=*hi=0;else *lo=a,*hi=c->w-b;}
+// 두 덩이의 획이 가장 가까운 곳의 거리. 높이마다 앞 덩이의 오른쪽 끝과 뒤 덩이의 왼쪽 끝을 견준다
+#define NB 120
+#define FAR 1e8f
+static const Shape*shape(int u){int a=0,b=NSHAPE-1;while(a<=b){int m=(a+b)/2;if(SHAPE[m].u==u)return SHAPE+m;if(SHAPE[m].u<u)a=m+1;else b=m-1;}return 0;}
+static void edge(float*E,int p0,int p1,int right){  // 높이 -2400부터 50씩 나눈 칸마다 가장 바깥 획
+  for(int i=0;i<NB;i++)E[i]=right?-FAR:FAR;
+  for(int i=p0;i<p1;i++){Prim*p=&P[i];float y0,y1,x;const Shape*s=p->g>0?shape(p->g):0;const Opt*o=p->o?opt(p->g):0;int n=s?14:1;
+    for(int k=0;k<n;k++){
+      if(s){int v=right?s->R[k]:s->L[k];if(v==32000||v==-32000)continue;x=v;
+        if(o)x=o->x0[p->ol]+(x-o->x0[0])*(o->x1[p->ol]-o->x0[p->ol])/fmx(1,o->x1[0]-o->x0[0]);   // 작은 크기용 글자는 폭만 다르다
+        x=p->x+x*1.1f*p->sx;y0=p->y+(-300+100*k)*1.1f*p->sy;y1=y0+110*p->sy;}
+      else if(p->g==0){x=right?p->x+p->w:p->x;y0=p->y-p->h/2;y1=p->y+p->h/2;}
+      else if(p->g>0){const Ink*q=ink(p->g);x=p->x+(right?(q?q->x1:830):(q?q->x0:40))*1.1f*p->sx;y0=p->y-100*p->sy;y1=p->y+850*p->sy;}
+      else{x=right?p->x+p->w:p->x;y0=p->y;y1=p->y+p->h;}
+      int a=(int)((y0+2400)/50),b=(int)((y1+2400)/50);if(a<0)a=0;if(b>=NB)b=NB-1;for(;a<=b;a++)E[a]=right?fmx(E[a],x):-fmx(-E[a],-x);}}}
+static float apart(int a0,int a1,int b0,int b1){static float A[NB],B[NB];float m=FAR;edge(A,a0,a1,1);edge(B,b0,b1,0);
+  for(int i=0;i<NB;i++)for(int j=i-1;j<=i+1;j++)if(j>=0&&j<NB&&A[i]>-FAR&&B[j]<FAR&&B[j]-A[i]<m)m=B[j]-A[i];
+  return m;}
 static int isdots(int g){return g==0x22ef||g==0xe053||(g>=0x22ee&&g<=0x22f1);}
 static int oper(It*c){                            // 0 아님, 1 이항 연산자, 2 관계 기호와 화살표
   if(c->kind!=K_BIN&&c->kind!=K_REL&&c->kind!=K_SYM)return 0;
@@ -135,13 +154,13 @@ static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연�
     int two=b&&!bo&&b->kind!=K_OPEN&&b->kind!=K_COMMA&&!(o==1&&b->kind==K_SPACE&&(P[c->p0].g==0xe046||P[c->p0].g==0xe048));                // 앞에 항이 있다
     if(two)*left=G-lo-(isgap(b)?0:BH[i-1])+(!l&&o==1&&b->kind==K_SYM&&P[b->p0].g==0xe04d?.125f*u:0);   // { y | -1 < y }의 세로줄 뒤
     if(d&&d->kind!=K_CLOSE&&d->kind!=K_COMMA&&(two||o==2)&&!(o==2&&dn==2))*right=G-hi-(isgap(d)?0:BL[i+1]);
-    else if(o==1&&!two&&d&&takes(d)+(d->kind==K_OPEN)+(d->kind==K_LR)&&d->kind!=K_FUNC)*right=A_부호틈*u-hi-BL[i+1];   // -3의 부호
+    else if(o==1&&!two&&d&&takes(d)+(d->kind==K_OPEN)+(d->kind==K_LR)&&d->kind!=K_FUNC)*right=(d->kind==K_STRUCT&&d->ends==4?A_부호틈근호:A_부호틈)*u-hi-BL[i+1];   // -3의 부호
     return;}
   if(bo&&c->kind!=K_COMMA)*left=0;                                 // 연산자가 이미 띄웠다
   if(dn&&c->kind!=K_COMMA)*right=0;
   if(b&&after(b)&&takes(c))*left=0;                               // 앞의 함수나 큰 기호가 이미 띄웠다
   else if((c->kind==K_FUNC||c->isfunc)&&b&&takes(b))*left=A_함수틈*u-lo-BH[i-1];
-  if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈+(c->scr?.05f:0):A_큰기호틈)*u-hi-BL[i+1];
+  if(after(c)&&d&&takes(d))*right=(after(c)==1?A_함수틈+(c->scr||d->kind==K_FRAC?.05f:0):A_큰기호틈)*u-hi-BL[i+1];
   if(after(c)==2&&d&&d->kind==K_OPEN)*right=A_큰기호틈*u-hi-BL[i+1];
   if(b&&after(b)==2&&c->kind==K_OPEN)*left=0;
   if(c->kind==K_PRIME&&b&&!isgap(b)){int g=b->p1==b->p0+1?P[b->p0].g:0;   // f와 A, L이 아닌 대문자는 오른쪽 위가 프라임에 닿을 듯해 더 띄운다
@@ -149,6 +168,7 @@ static void even(It*a,int i,int n,int l,float*left,float*right){   // c가 연�
   if(c->kind==K_OPEN&&b&&takes(b)&&!after(b))*left=b->kind==K_ORD?.10f*u-lo-BH[i-1]:fmx(*left,.07f*u-lo-BH[i-1]);   // F(처럼 윗부분이 넘어온 글자
   if(c->kind==K_OPEN&&b&&b->kind==K_PRIME)*left=.08f*u-lo-BH[i-1];
   if(c->kind==K_OPEN&&d&&!isgap(d)&&d->kind!=K_CLOSE)*right=A_괄호틈*u-hi-BL[i+1];
+  if(c->kind==K_SYM&&c->p1==c->p0+1&&P[c->p0].g==0xe04d&&!l&&b&&d&&!isgap(b)&&!isgap(d)){*left=A_조건막대틈*u-lo-BH[i-1];if(!dn&&d->kind!=K_BIN)*right=A_조건막대틈*u-hi-BL[i+1];}   // P(B|A)
   if(c->kind==K_CLOSE&&b&&!isgap(b)&&b->kind!=K_OPEN&&!bo)*left=A_괄호틈*u-lo-BH[i-1];
 }
 static float jw(It*a,int n,int l){                // 이웃 사이 간격 (한/글 규칙)
@@ -176,12 +196,16 @@ static float jw(It*a,int n,int l){                // 이웃 사이 간격 (한/�
       if(c->kind==K_LIM&&c->lean==2){if(nb)left=pr;if(d)right=pr+h;}
       if(b&&b->lean==1&&b->kind==K_STRUCT&&left<1&&c->kind!=K_CLOSE&&c->kind!=K_COMMA)left=h;}
     if(air)even(a,i,n,l,&left,&right);
-    t+=left;mv(c,t,0);t+=c->w+right;}
+    t+=left;mv(c,t,0);
+    if(air&&b&&!isgap(b)&&!isgap(c)&&b->p1>b->p0&&c->p1>c->p0&&!isdots(P[c->p0].g)&&!isdots(P[b->p1-1].g)){   // 획이 붙어 보이지 않을 최소 틈
+      float q=apart(b->p0,b->p1,c->p0,c->p1),x=A_글자틈*EM*SC[lv(l)]-q;if(q<FAR/2&&x>0){mv(c,x,0);t+=x;}}
+    t+=c->w+right;}
   return t;}
 static It joined(int s0,int p0,int l,int k){
   It r=mk(k,0,l);int n=ns-s0;r.w=jw(ST+s0,n,l);
   if(n){r.up=-1e9f;r.dn=-1e9f;for(int i=s0;i<ns;i++){r.up=fmx(r.up,ST[i].up);r.dn=fmx(r.dn,ST[i].dn);}
     r.sup=ST[ns-1].sup;r.sub=ST[ns-1].sub;r.lean=ST[ns-1].cap==1&&!ST[ns-1].scr;r.low=1;for(int i=s0;i<ns;i++)if(!ST[i].low)r.low=0;if(n==1){r.cap=ST[s0].cap&&!ST[s0].scr;r.room=ST[s0].room;}}
+  if(n==1&&ST[s0].kind==K_FRAC)r.ends=8;else if(n)r.ends=(ST[s0].kind==K_LR||ST[s0].kind==K_OPEN)+2*(ST[ns-1].kind==K_LR||ST[ns-1].kind==K_CLOSE);
   r.p0=p0;r.p1=np;ns=s0;return r;}
 static It frac(It a,It b,int l,int line){
   float u=EM*SC[lv(l)];It r=mk(K_FRAC,line==1?fmx(fmx(a.w,b.w)+(air?.36f:.5f)*u,air?.7f*u:u):fmx(a.w,b.w),l);
@@ -232,8 +256,8 @@ static It fence(int o,It in,int c,int l){
   if(air){                                        // 안쪽 틈을 획에서 재어 양쪽을 같게, 바깥 빈칸은 조금만 남긴다
     float u=EM*SC[lv(l)],a,b,q=(o=='|'||o=='N'?A_막대틈:A_괄호틈)*u,m=(o=='|'||o=='N'?A_막대틈-.04f:A_홀로)*u;bear(&in,&a,&b);int e0=in.p1;
     It O=mk(K_LR,0,l),C;O.w=delim(o,0,in.up,in.dn,l,0);O.p0=e0;O.p1=np;C=mk(K_LR,0,l);C.w=delim(c,0,in.up,in.dn,l,1);C.p1=np;
-    float x=0,y,z;if(O.p1>O.p0){bear(&O,&y,&z);mv(&O,m-y,0);x=m-y+O.w-z+q-a;}
-    mv(&in,x,0);x+=in.w;if(C.p1>C.p0){bear(&C,&y,&z);x+=q-b-y;mv(&C,x,0);x+=C.w-z+m;}
+    float x=0,y,z;if(O.p1>O.p0){bear(&O,&y,&z);mv(&O,m-y,0);x=m-y+O.w-z+q-a+(in.ends&1?A_겹괄호틈*u:0);}
+    mv(&in,x,0);x+=in.w;if(C.p1>C.p0){bear(&C,&y,&z);x+=q-b-y+(in.ends&2?A_겹괄호틈*u:0);mv(&C,x,0);x+=C.w-z+m;}
     r.w=x;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
   float w=delim(o,0,in.up,in.dn,l,0);mv(&in,w,0);w+=in.w+(air&&in.lean?.07f*EM*SC[lv(l)]:0);w+=delim(c,w,in.up,in.dn,l,1);
   r.w=w;r.up=in.up;r.dn=in.dn;r.room=in.room;r.p0=in.p0;r.p1=np;return r;}
@@ -259,6 +283,9 @@ static It text(int i,int l){           // 따옴표 글과 함수 이름
     else if(u==' ')x+=.25f*EM*SC[lv(l)];
     else{char b[2]={(char)u,0};const Ent*q=u<128?find(b,1):0;if(q&&q->g>0){small(put(q->g,x,0,z,z),l);x+=letterw(q,l);}else{put(u,x,0,z,z);x+=1050*SC[lv(l)];}}}
   r.w=x;r.p1=np;return r;}
+static float beside(It*b,It*s,float tuck,float U){  // 첨자 s를 본글자 b에서 A_첨자틈만큼 띄우려면 옮길 거리. tuck: 본글자의 오른쪽 끝 안으로 들어갈 수 있는 한도
+  float a,e,lo,hi,q;It t=*b;t.w=0;if(b->p1<=b->p0||s->p1<=s->p0)return 0;bear(&t,&a,&e);hi=-e;t=*s;bear(&t,&lo,&e);
+  q=apart(b->p0,b->p1,s->p0,s->p1);return q>FAR/2?hi-tuck-lo:fmx((s->ends==8?A_첨자틈분수:A_첨자틈)*U-q,hi-tuck-lo);}
 static It scripts(It b,It*u,It*d,int l){
   float s=bsz(l+1),um=mid(l+1);It r=b;r.p1=np;
   if(b.kind==K_LIM||b.kind==K_BIG){float w=b.w;if(u)w=fmx(w,u->w);if(d)w=fmx(w,d->w);
@@ -270,8 +297,11 @@ static It scripts(It b,It*u,It*d,int l){
     r.w=w;return r;}
   float md=(b.up-b.room-b.dn)/2,nsub=d?d->sub:0;if(u&&d)nsub=u->sup;float ex=0,w=0;
   if(u){float rise=b.up-(u->sup?.25f*u->sup+um:u->sub?.373f*unit(l):.605f*s);rise=fmx(rise,md-(air&&!b.room&&b.kind!=K_LR&&b.kind!=K_FRAC?.12f*unit(l):0)+u->dn);r.up=fmx(r.up,rise+u->up);
-    if(b.cap&&!b.scr)ex=.15f*unit(l);{mv(u,b.w+ex,0);if(b.cap==2)ex=0;}mv(u,0,rise+A_첨자내림*EM);w=u->w;}
+    if(b.cap&&!b.scr&&!air)ex=.15f*unit(l);{mv(u,b.w+ex,0);if(b.cap==2)ex=0;}mv(u,0,rise+A_첨자내림*EM);w=u->w;}
   if(d){float drop=b.dn+(nsub?um-.2f*nsub:d->sup?.145f*unit(l):.15505f*s);drop=fmx(drop,d->up-md);r.dn=fmx(r.dn,drop+d->dn);mv(d,b.w,-drop+A_첨자내림*EM);w=fmx(w,d->w);}
+  if(air){float U=EM*SC[lv(l)],xu=u?beside(&b,u,A_위첨자물림*U,U):0,xd=d?beside(&b,d,A_아래첨자물림*U,U):0;   // 획의 모양을 따라 모든 글자에서 같은 틈
+    if(u&&d&&xu-xd<A_첨자맞춤*U&&xd-xu<A_첨자맞춤*U)xu=xd=fmx(xu,xd);                       // 거의 같은 자리면 세로로 맞춘다
+    w=0;if(u){mv(u,xu,0);w=fmx(w,xu+u->w);}if(d){mv(d,xd,0);w=fmx(w,xd+d->w);}}
   r.w=b.w+ex+w;r.scr=1;r.low=0;r.room=u?b.room+r.up-b.up:b.room;r.isfunc=b.kind==K_FUNC;r.cap=0;
   if(b.kind!=K_CLOSE)r.kind=K_SCR;
   r.sup=u?(u->sup?u->sup:s):0;r.sub=d?(d->sub?d->sub:s):0;return r;}
@@ -307,7 +337,7 @@ static It root(It in,It*ix,int l){
   else if(ix){float re=.413f*u;if(ix->w>re)x0=ix->w-re;mv(ix,x0+re-ix->w,(top-in.dn)/2+.036f*u);}
   float kk=l?k*1.053f:1,sw=1237*kk;put(0xe05c,x0,y,z,sy);
   mv(&in,x0+A_근호안*EM*kk,0);rule(x0+A_근호줄*EM*kk,ht-A_줄굵기*u/2,sw+in.w-(A_근호줄+.02f)*EM*kk,A_줄굵기*u);
-  r.w=x0+sw+in.w;r.up=top;r.dn=in.dn;r.room=.15f*u;return r;}
+  r.w=x0+sw+in.w;r.up=top;r.dn=in.dn;r.room=.15f*u;if(air&&ix)r.ends=4;return r;}
 static It accent(int kind,It in,int l){
   float k=SC[lv(l)],u=EM*k,room=.2f*LINE[lv(l)],z=DRAW[lv(l)],low=in.low?(air&&kind>=4?.26f:.1f)*u:0;It r=mk(K_STRUCT,in.w,l);r.up=in.up;r.dn=in.dn;r.lean=in.cap==1;
   if(kind<=3){float w=fmx(in.w,(kind==1?.36f:.477f)*u),mg=.046f*u,rw=in.w,off=(w-in.w)/2;r.w=w+2*mg;
@@ -439,7 +469,7 @@ static It row(int l,int st){
     if(isup(pos)||isdn(pos)){It b=ns>s0?ST[--ns]:mk(K_GROUP,0,l);push(attach(b,l));continue;}
     if(Tci(pos,"lsup")||Tci(pos,"lsub")){It b;if(ns>s0)b=ST[--ns];else b=mk(K_GROUP,0,l);It U,D,e=mk(K_GROUP,0,l);int hu=0,hd=0;
       while(Tci(pos,"lsup")||Tci(pos,"lsub")){int up=Tci(pos,"lsup");pos++;if(up){U=arg(l+1);hu=1;}else{D=arg(l+1);hd=1;}}
-      float ur=hu?U.w:0,dr=hd?D.w:0,m=fmx(ur,dr);It g=scripts(e,hu?&U:0,hd?&D:0,l);if(hu)mv(&U,m-ur,0);if(hd)mv(&D,m-dr,0);mv(&b,g.w,0);
+      float ur=hu?U.w:0,dr=hd?D.w:0,m=fmx(ur,dr);It g=scripts(e,hu?&U:0,hd?&D:0,l);if(hu)mv(&U,m-ur,0);if(hd)mv(&D,m-dr,0);mv(&b,g.w,0);if(air&&g.p1>g.p0&&b.p1>b.p0){float q=apart(g.p0,g.p1,b.p0,b.p1),x=A_첨자틈*EM*SC[lv(l)]-q;if(q<FAR/2&&g.w+x>0){mv(&b,x,0);g.w+=x;}}
       b.w+=g.w;b.up=fmx(b.up,g.up);b.dn=fmx(b.dn,g.dn);b.p1=np;push(b);continue;}
     int ov=T(pos,"over")||T(pos,"smallover"),at=T(pos,"atop"),ch=T(pos,"choose");
     if(ov||at||ch){pos++;It a;if(ns>s0)a=ST[--ns];else a=mk(K_GROUP,0,l);int q=a.p0;It b=operand(l);It f=frac(a,b,l,ov?1:ch?2:0);f.p0=q;f.p1=np;if(ch){f=fence('(',f,')',l);f.p0=q;f.p1=np;}push(f);continue;}

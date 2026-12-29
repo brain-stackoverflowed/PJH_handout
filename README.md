@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.5.0\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.5.0/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.5.0/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.5.1\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.5.1/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.5.1/` |
 
 ```typ
-#import "@local/pjh-handout:4.5.0": *
+#import "@local/pjh-handout:4.5.1": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 
@@ -1406,6 +1406,13 @@ flowchart LR
 | 함수와 그 항 사이 (sin x, log₂ 8) | 0.17em | 0.12em |
 | lim, ∑, ∫와 뒤의 항 사이 | 0.17em | 0.12em |
 | 음수 부호와 수 사이 | 0.09em | 0.06em |
+| 음수 부호와 첨자가 붙은 근호 사이 | 0.20em | 0.20em |
+| 글자와 그 위첨자, 아래첨자 사이 | 0.12em. 분수 지수는 0.17em | 0.12em |
+| 나란한 글자 사이의 최솟값 | 0.08em | 0.08em |
+| 겹친 괄호 사이 | 0.12em | 0.12em |
+| 조건을 나타내는 세로줄 양옆 | 0.24em | 0.24em |
+
+첨자와 나란한 글자의 간격은 두 글자의 획이 같은 높이에서 가장 가까운 곳을 재어 맞춥니다. 그래서 a처럼 곧은 글자, M처럼 기운 대문자, f처럼 위아래가 휜 글자 모두 첨자가 비슷하게 떨어져 보입니다. P, V, F, Y처럼 아래가 빈 글자의 아래첨자는 0.16em까지만 안으로 들어갑니다.
 
 읽기 좋게 크기와 자리도 조정합니다. 지수와 첨자는 큰 글자를 줄이지 않고 PJH Suneung Math의 작은 크기용 글자(ssty)로 그려 획이 가늘어지지 않습니다. 기울인 글자는 서체의 기울기 보정값으로 옆 글자와의 간격을 맞춥니다. 근호 첨자는 숫자를 0.54배, n처럼 키 작은 글자를 0.66배로 해 키를 비슷하게 그리고, 윗끝을 근호의 윗선에 맞추며(분수처럼 키 큰 근호에서는 꺾인 곳 가까이), 지수의 지수는 0.50배, 프라임은 1.25배로 그립니다.
 
@@ -1511,6 +1518,7 @@ LaTeX는 유니코드 수학 기호 명령어, `\frac` `\sqrt` `\left` `\right`,
 | `표.h` | 글자별 폭과 크기 |
 | `기호.h` | 기호 이름과 유니코드 |
 | `작은글자.h` | 지수와 첨자에 쓰는 작은 크기용 글자의 폭과 기울기 보정값. `잉크만들기.py`가 함께 만듦 |
+| `윤곽.h` | 글자마다 높이별로 획의 왼쪽 끝과 오른쪽 끝. `잉크만들기.py`가 함께 만듦 |
 | `잉크.h` | 글자마다 획이 차지하는 가로 범위. 글꼴을 바꾸면 `잉크만들기.py`로 다시 만듦 |
 
 기호의 위치나 크기만 조정할 때는 `조정.h`의 상수를 바꾸면 됩니다. 수정한 뒤에는 다시 빌드합니다.
