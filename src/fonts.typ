@@ -1,6 +1,6 @@
 // 서체. 수식 서체를 바꾸려면 config.typ의 cfg_font만 바꾼다
-// engine이 있는 것(open, hwp_thin)은 수식 엔진(hwpeq.wasm)으로 짠다. 나머지는 Typst가 짠다
-// open은 공개 서체만 쓴다. hwp_thin은 한/글을 산 컴퓨터의 HYHWPEQ.TTF가 있어야 한다
+// engine이 있는 것(open, hwp_mid, hwp_thin)은 수식 엔진(hwpeq.wasm)으로 짠다. 나머지는 Typst가 짠다
+// open은 공개 서체만 쓴다. hwp_thin은 한/글을 산 컴퓨터의 HYHWPEQ.TTF, hwp_mid는 그것을 조금 굵힌 PJH_HwpEQ_Mid.ttf가 있어야 한다
 #import "config.typ": cfg_font, cfg_src
 #let font_default = cfg_font
 
@@ -13,8 +13,12 @@
 //   tight_sup  true면 지수와 첨자에 본문 글자를 줄여 쓴다 (수능 방식)
 #let font_table = (
   hwp_thin: (engine: "HyhwpEQ", face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
+  hwp_mid: (engine: "PJH HwpEQ Mid", face: "PJH Suneung Math Mid", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
   open: (engine: "PJH Open EQ", face: "PJH Suneung Math Mid", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
   ncm: (face: "New Computer Modern Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: false),
+  suneung: (face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
+  suneung_mid: (face: "PJH Suneung Math Mid", name_face: none, size: 1.08em, wght: 400, extra: 0em, tight_sup: true),
+  suneung_soft: (face: "PJH Suneung Math", name_face: none, size: 1.08em, wght: 400, extra: 0.015em, tight_sup: true),
   ncm_bold: (face: "New Computer Modern Math", name_face: none, size: 1.08em, wght: 450, extra: 0em, tight_sup: true),
   times: (face: "STIX Two Math", name_face: none, size: 1.04em, wght: 400, extra: 0em, tight_sup: false),
 )

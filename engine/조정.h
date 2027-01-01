@@ -23,7 +23,7 @@
 #define A_장식안 .022f
 #define A_모자 .75f
 #define A_모자기울 .03f
-#define A_행간격 .143f
+#define A_행간격 .15f
 #define A_경우열 .2f
 #define A_행렬열 .8f
 #define A_적분자리 -.283f
@@ -69,3 +69,6 @@
 #define A_조건막대틈 .24f
 #define A_겹괄호틈 .12f
 #define A_첨자틈분수 .17f                          // 지수나 밑이 분수일 때
+#define A_대괄호조립 1.8f
+#define A_색인끝 .48f
+#define A_빗금폭 2.4f
