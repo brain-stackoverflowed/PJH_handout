@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\4.5.0\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/4.5.0/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/4.5.0/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\5.0.2\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/5.0.2/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/5.0.2/` |
 
 ```typ
-#import "@local/pjh-handout:4.5.0": *
+#import "@local/pjh-handout:5.0.2": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 
@@ -1393,9 +1393,18 @@ flowchart LR
 | 등호, 부등호 양옆 | 0.21em |
 | 쉼표 뒤, 괄호 앞 | 0.07em |
 | 분수, 근호, 큰 괄호 바로 뒤에 오는 연산자 앞 | 0 |
-위 표는 한/글의 규칙이며 `#math_hwp`에 그대로 적용됩니다. 한/글은 글자 칸을 기준으로 띄우기 때문에, 기울인 글자가 칸 밖으로 나오거나 기호가 칸 안에서 치우쳐 있으면 앞뒤 간격이 달라 보입니다.
+위 표는 한/글의 기본 규칙입니다. `#math_hwp`는 여기에 한/글 2024의 출력에서 잰 값을 더해 배치합니다. 한/글은 글자 칸을 기준으로 띄우기 때문에, 기울인 글자가 칸 밖으로 나오거나 기호가 칸 안에서 치우쳐 있으면 앞뒤 간격이 달라 보입니다.
 
-`$…$`와 `#math_tex`로 쓴 수식에는 고른 간격이 적용됩니다. 글자의 획이 끝나는 곳에서 재어 기호 앞뒤를 같게 띄웁니다. `#math_hwp`에서는 `air: true`를 지정해야 적용됩니다.
+`$…$`와 `#math_tex`로 쓴 수식에는 고른 간격이 적용됩니다. 글자의 획이 끝나는 곳에서 재어 기호 앞뒤를 같게 띄웁니다.
+간격은 세 가지이고 엔진 하나가 모두 계산합니다.
+
+| `mathgap` | 모양 |
+|---|---|
+| `"고른"` | 획 끝에서 재어 앞뒤를 같게 띄움. `$…$`와 `#math_tex`의 기본값 |
+| `"평가원"` | 평가원 시험지의 띄어쓰기와 글자 자리 |
+| `"한글"` | 한/글 2024가 놓는 그대로. `#math_hwp`의 기본값 |
+
+원고 하나는 `page_hdout.with(mathgap: "평가원")`, 모든 원고는 `src/config.typ`의 `cfg_gap`, 식 하나는 `#math_tex(…, gap: "평가원")`으로 바꿉니다. 평가원과 한글 간격은 HyhwpEQ의 폭에 맞춘 값이라 글꼴도 `"hwp_thin"`으로 두어야 원본과 같습니다.
 
 | 고른 간격 | 본문 크기 | 지수와 첨자 |
 |---|---|---|
@@ -1406,6 +1415,13 @@ flowchart LR
 | 함수와 그 항 사이 (sin x, log₂ 8) | 0.17em | 0.12em |
 | lim, ∑, ∫와 뒤의 항 사이 | 0.17em | 0.12em |
 | 음수 부호와 수 사이 | 0.09em | 0.06em |
+| 음수 부호와 첨자가 붙은 근호 사이 | 0.20em | 0.20em |
+| 글자와 그 위첨자, 아래첨자 사이 | 0.12em. 분수 지수는 0.17em | 0.12em |
+| 나란한 글자 사이의 최솟값 | 0.08em | 0.08em |
+| 겹친 괄호 사이 | 0.12em | 0.12em |
+| 조건을 나타내는 세로줄 양옆 | 0.24em | 0.24em |
+
+첨자와 나란한 글자의 간격은 두 글자의 획이 같은 높이에서 가장 가까운 곳을 재어 맞춥니다. 그래서 a처럼 곧은 글자, M처럼 기운 대문자, f처럼 위아래가 휜 글자 모두 첨자가 비슷하게 떨어져 보입니다. P, V, F, Y처럼 아래가 빈 글자의 아래첨자는 0.16em까지만 안으로 들어갑니다.
 
 읽기 좋게 크기와 자리도 조정합니다. 지수와 첨자는 큰 글자를 줄이지 않고 PJH Suneung Math의 작은 크기용 글자(ssty)로 그려 획이 가늘어지지 않습니다. 기울인 글자는 서체의 기울기 보정값으로 옆 글자와의 간격을 맞춥니다. 근호 첨자는 숫자를 0.54배, n처럼 키 작은 글자를 0.66배로 해 키를 비슷하게 그리고, 윗끝을 근호의 윗선에 맞추며(분수처럼 키 큰 근호에서는 꺾인 곳 가까이), 지수의 지수는 0.50배, 프라임은 1.25배로 그립니다.
 
@@ -1464,6 +1480,8 @@ console.log(output)
 | `tex` | LaTeX | 좌표 |
 | `tex_script` | LaTeX | 한/글 스크립트 |
 
+평가원 간격은 `raw_kice`(한/글 스크립트), `tex_kice`(LaTeX), 한글 간격은 `math_pt`, `tex_pt`입니다. 이 함수들은 글자 크기(0.01pt 단위)를 첫 입력으로 함께 받습니다.
+
 ### 5.5 지원하는 문법
 
 한/글 수식 명령어는 다음을 지원합니다.
@@ -1496,6 +1514,8 @@ LaTeX는 유니코드 수학 기호 명령어, `\frac` `\sqrt` `\left` `\right`,
 |---|---|---|
 | `"open"` | 수식 엔진 | PJH Open EQ. 기본값 |
 | `"hwp_thin"` | 수식 엔진 | HyhwpEQ. 한/글에 포함된 글꼴 파일을 직접 복사해야 함 |
+| `"hwp_mid"` | 수식 엔진 | HyhwpEQ를 조금 굵힌 PJH HwpEQ Mid. 상용 글꼴에서 만든 것이라 저장소에 없음 |
+| `"suneung"` `"suneung_mid"` `"suneung_soft"` | Typst | PJH Suneung Math |
 | `"ncm"` `"ncm_bold"` | Typst | New Computer Modern Math. Typst에 포함됨 |
 | `"times"` | Typst | STIX Two Math. 직접 설치해야 함 |
 
@@ -1509,8 +1529,11 @@ LaTeX는 유니코드 수학 기호 명령어, `\frac` `\sqrt` `\left` `\right`,
 | `라텍.h` | LaTeX를 한/글 수식 스크립트로 변환 |
 | `조정.h` | 분수선 높이, 지수 위치 등 한/글의 출력에서 측정한 상수 |
 | `표.h` | 글자별 폭과 크기 |
+| `평가원.h` | 평가원 간격에서 기호 앞뒤의 빈칸 |
+| `폭.h` `한글기호.h` | 한/글 2024의 글자 폭과 한글, 전각 기호 |
 | `기호.h` | 기호 이름과 유니코드 |
 | `작은글자.h` | 지수와 첨자에 쓰는 작은 크기용 글자의 폭과 기울기 보정값. `잉크만들기.py`가 함께 만듦 |
+| `윤곽.h` | 글자마다 높이별로 획의 왼쪽 끝과 오른쪽 끝. `잉크만들기.py`가 함께 만듦 |
 | `잉크.h` | 글자마다 획이 차지하는 가로 범위. 글꼴을 바꾸면 `잉크만들기.py`로 다시 만듦 |
 
 기호의 위치나 크기만 조정할 때는 `조정.h`의 상수를 바꾸면 됩니다. 수정한 뒤에는 다시 빌드합니다.
@@ -1909,7 +1932,7 @@ $partial f$, $nabla times F$, $RR$, $hat(x)$, $forall epsilon > 0$
 
 | 명령어 | 옵션과 설명 |
 |---|---|
-| `page_hdout` `page_note` | 원고 맨 앞의 `#show:`에 사용. `subject=""` `unit=""` `paper="A4"` `logo` `digits` `mathfont` `accent` `ink` `lang="ko"` `strict=false` |
+| `page_hdout` `page_note` | 원고 맨 앞의 `#show:`에 사용. `subject=""` `unit=""` `paper="A4"` `logo` `digits` `mathfont` `mathgap` `head="옆"` `accent` `ink` `lang="ko"` `strict=false` |
 | `page_cover("01", [제목], [설명])` | 포인트 색 표지 한 쪽 |
 | `page_break` | 새 쪽에서 시작 |
 | `page_split[왼쪽][오른쪽]` | 폭 55mm의 2단 배치 |
@@ -1950,7 +1973,7 @@ $partial f$, $nabla times F$, $RR$, $hat(x)$, $forall epsilon > 0$
 | `tabl_goal[목표][목표]` | 첫 장의 목차. 소주제 이름과 쪽은 원고에서 읽음 |
 | `text_small[글]` `text_orig[글]` | 작은 보조 설명, 명조체 원문 |
 | `text_mark("글")` `text_exam` | 소주제 옆의 표시 |
-| ``math_tex(`식`)`` `math_hwp("식")` | `size=1em`. `math_hwp`는 `air=false`도 받음 |
+| ``math_tex(`식`)`` `math_hwp("식")` | `size=1em` `gap`. `gap`은 `"고른"` `"평가원"` `"한글"` |
 
 ### 6.12 파일 구조와 의존 관계
 

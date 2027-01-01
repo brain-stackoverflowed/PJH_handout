@@ -23,7 +23,7 @@
 #define A_장식안 .022f
 #define A_모자 .75f
 #define A_모자기울 .03f
-#define A_행간격 .143f
+#define A_행간격 .15f
 #define A_경우열 .2f
 #define A_행렬열 .8f
 #define A_적분자리 -.283f
@@ -59,3 +59,16 @@
 #define A_프라임틈 .03f
 #define A_프라임틈높은글자 .10f
 #define A_부호틈 .09f
+// 첨자와 이웃 글자: 획의 모양을 따라 가장 가까운 곳에서 잰 틈
+#define A_첨자틈 .12f
+#define A_위첨자물림 .0f                          // A의 비스듬한 획 안으로 지수가 파고드는 한도
+#define A_아래첨자물림 .16f                        // f, V, P의 빈 아래쪽으로 첨자가 들어가는 한도
+#define A_첨자맞춤 .06f
+#define A_글자틈 .08f
+#define A_부호틈근호 .20f                          // 근호 첨자가 음수 부호 위에 걸리지 않게
+#define A_조건막대틈 .24f
+#define A_겹괄호틈 .12f
+#define A_첨자틈분수 .17f                          // 지수나 밑이 분수일 때
+#define A_대괄호조립 1.8f
+#define A_색인끝 .48f
+#define A_빗금폭 2.4f

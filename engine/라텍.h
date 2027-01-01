@@ -69,8 +69,8 @@ static int lcmd(const char*b){
   if(leq(b,"operatorname")||leq(b,"mathrm")||leq(b,"text")||leq(b,"textrm")||leq(b,"textup")||leq(b,"mbox")||leq(b,"hbox")||leq(b,"textnormal")||leq(b,"mathsf")*0){
     if(leq(b,"mathrm")){es(" {rm ");larg();es(" it} ");return 1;}textout(" {rm "," it} ");return 1;}
   if(leq(b,"textit")||leq(b,"mathit")){larg();return 1;}
-  if(leq(b,"textbf")){textout(" {bold rm "," it} ");return 1;}
-  if(leq(b,"mathbf")){es(" {bold rm ");larg();es(" it} ");return 1;}
+  if(leq(b,"textbf")){textout(" {rm bold "," it} ");return 1;}
+  if(leq(b,"mathbf")){es(" {rm bold ");larg();es(" it} ");return 1;}
   if(leq(b,"boldsymbol")||leq(b,"bm")||leq(b,"pmb")||leq(b,"mathbfit")){es(" {bold ");larg();es(" it} ");return 1;}
   {static const char*const S[]={"mathbb","mathcal","mathfrak","mathsf","mathtt",0};for(int i=0;S[i];i++)if(leq(b,S[i])){lstyle(i);return 1;}if(leq(b,"mathscr")){lstyle(1);return 1;}if(leq(b,"Bbb")){lstyle(0);return 1;}if(leq(b,"cal")){return 1;}}
   if(leq(b,"overset")||leq(b,"stackrel")||leq(b,"underset")){int u=leq(b,"underset");int q=en;larg();char t[3000];int n=0;for(int i=q;i<en&&n<2999;i++)t[n++]=E[i];t[n]=0;en=q;es(" UNDEROVER ");larg();es(u?"_":"^");es(t);return 1;}

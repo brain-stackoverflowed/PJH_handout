@@ -1,6 +1,7 @@
 // 수식을 본문에 앉힌다. 한/글 엔진이 못 읽는 식과 다른 서체는 아래의 Typst 보정으로 짠다
 #import "hwpeq.typ" as hwpeq
 #import "fonts.typ": *
+#import "config.typ": cfg_gap
 #import "tokens.typ": *
 
 // 지수 속 분수: 한/글처럼 지수 크기(0.68배)를 그대로 쓰고 더 줄이지 않는다
@@ -63,7 +64,7 @@
   if add_up > 0pt or add_dn > 0pt { sym.wj; make_strut(line_up + add_up, line_dn + add_dn) }
 }
 #let set_extra(val, body) = if val.at("extra", default: 0em) == 0em { body } else { context { set text(stroke: val.extra + text.fill); body } }
-#let set_math(val, body) = {
+#let set_math(val, gap: cfg_gap, body) = {
   show math.equation: set text(font: val.face, size: val.size, weight: val.wght, features: if val.tight_sup { ("ssty": 0) } else { (:) })
   show math.primes: set text(features: if val.tight_sup { ("ssty": 1) } else { (:) })
   show math.equation: it => {
@@ -72,18 +73,18 @@
     let inline = not it.block and not is_styled(it.body)
     let txt = if val.at("engine", default: none) == none { none } else { hwpeq.to_script(it) }
     if txt != none {
-      let eq = hwpeq.math_hwp(txt, face: (val.engine, val.face, "Pretendard"), extra: val.extra / 1em, size: 1em, air: true)
+      let eq = hwpeq.math_any(txt, face: (val.engine, val.face, "Pretendard"), extra: val.extra / 1em, size: 1em, gap: gap)
       return if it.block { block(width: 100%, if it.numbering == none { align(center, eq) } else { grid(columns: (15mm, 1fr, 15mm), align: horizon, [], align(center, eq), align(right, text(fill: clr_sub, counter(math.equation).display(it.numbering)))) }) } else if inline { fit_line(eq) } else { eq }
     }
-    let gap = len_fracgap
+    let gap_frac = len_fracgap
     // 다른 수식 서체는 분수선 틈이 좁아 조금 보탠다
-    if not val.face.starts-with("PJH Suneung Math") { gap = (up: gap.up + 0.08em, down: gap.down + 0.08em, lift: gap.lift) }
+    if not val.face.starts-with("PJH Suneung Math") { gap_frac = (up: gap_frac.up + 0.08em, down: gap_frac.down + 0.08em, lift: gap_frac.lift) }
     show math.attach: a => {
       let f = a.fields(); let changed = false; let base = f.remove("base")
       for slot in ("t", "b") {
         let t = f.at(slot, default: none)
         if t == none { continue }
-        if is_supfrac(t) { t = fmt_supfrac(t, gap); changed = true }
+        if is_supfrac(t) { t = fmt_supfrac(t, gap_frac); changed = true }
         if val.tight_sup and is_loose(t) { t = fmt_loose(t); changed = true }
         f.insert(slot, t)
       }
@@ -99,7 +100,7 @@
       }
     }
     show math.cases: c => if val.face.starts-with("PJH Suneung Math") and c.children.len() > 0 and not is_styled(c.children.at(0)) { math.cases(gap: 0.55em, ..c.children.map(fmt_case)) } else { c }
-    show math.op: o => if val.face.starts-with("PJH Suneung Math") and o.at("limits", default: false) and o.text.has("text") and o.text.text == "lim" { math.class("large", { set text(size: 1.2em); make_strut(0pt, 0.17em); text(font: val.at("name_face", default: none), "lim") }) } else { o }
+    show math.op: o => if val.face.starts-with("PJH Suneung Math") and o.at("limits", default: false) and o.text.has("text") and o.text.text == "lim" { math.class("large", { set text(size: 1.2em); make_strut(0pt, 0.17em); let nf = val.at("name_face", default: none); if nf == none { "lim" } else { text(font: nf, "lim") } }) } else { o }
     if inline and val.face.starts-with("PJH Suneung Math") { fit_line({ set text(size: 1em / (val.size / 1em)); set_extra(val, math.equation(block: false, math.display(it.body))) }) } else if inline { fit_line(set_extra(val, it)) } else { set_extra(val, it) }
   }
   body
