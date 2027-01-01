@@ -1,12 +1,18 @@
-// 한/글 수식 엔진(hwpeq.wasm)을 Typst에서 쓰는 연결부. 다른 원고에서 이것만 따로 써도 된다
-//   #import "hwpeq.typ": *
-//   #show: show_hwpeq                → 본문의 $...$가 모두 한/글 조판으로 나온다
-//   #math_hwp("{a} over {b}")        → 한/글 수식 스크립트
-//   #math_tex(`\frac{a}{b}`)         → LaTeX
+// 수식 엔진(hwpeq.wasm)을 Typst에서 쓰는 연결부. 간격 세 가지를 이 파일 하나로 쓴다
+//   gap: "고른"     기호의 획 끝에서 재어 앞뒤를 같게 띄운다. 교재의 기본값
+//   gap: "평가원"   평가원 시험지의 빈칸과 글자 자리
+//   gap: "한글"     한/글 2024가 놓는 그대로
+// 원고 전체의 간격은 config.typ의 cfg_gap, 한 원고만 바꿀 때는 page_hdout.with(mathgap: "평가원")
+//   #math_tex(`\frac{a}{b}`)                   → LaTeX
+//   #math_hwp("{a} over {b}")                  → 한/글 수식 스크립트. 빈칸은 쓴 그대로 둔다
+//   #tex_to_hwp(`\frac{a}{b}`, gap: "평가원")   → 한/글 수식 편집기에 붙일 스크립트
+//   #show: show_hwpeq.with(gap: "한글")         → 이 파일만 따로 쓸 때. 본문의 $...$를 모두 바꾼다
+// 평가원과 한글 간격은 HyhwpEQ 서체의 폭에 맞춘 값이다. 시험지와 똑같이 보이려면 cfg_font도 "hwp_thin"으로 둔다
 #let _wasm = plugin("hwpeq.wasm")
+#import "config.typ": cfg_eq, cfg_gap
 // 뒤의 서체는 HyhwpEQ에 없는 기호(∈, ∥, ⟨ 등)와 한글에 쓴다
-#import "config.typ": cfg_eq
 #let font_stack = (cfg_eq, "PJH Suneung Math Mid", "Pretendard")
+// 고른 간격
 #let _draw(src, face, extra, fn) = {
   let rows = str(fn(bytes(src))).split("\n")
   let head = rows.at(0).split(" ")
@@ -44,10 +50,65 @@
   box(width: w * 1em, height: (u + d) * 1em, baseline: d * 1em, inner)
 }
 #let _layout(src, face, extra, size, fn) = context { set text(size: size, tracking: 0pt, weight: 400, style: "normal"); context _draw(src, face, extra, fn) }
-// 한/글 스크립트를 그대로 짠다. 숨: true면 수능 출제자처럼 작은 칸을 넣는다
-#let math_hwp(src, face: font_stack, extra: 0, size: 1em, air: false) = _layout(src, face, extra, size, if air { _wasm.math_air } else { _wasm.math })
-// LaTeX 수식: #라텍("\\frac{a}{b}") 또는 #라텍(`\frac{a}{b}`)
-#let math_tex(src, face: font_stack, extra: 0, size: 1em) = _layout(if type(src) == str { src } else { src.text }, face, extra, size, _wasm.tex)
+// 인쇄 눈금: 시험지 PDF는 글자 자리를 쪽 왼쪽 위에서 잰 0.06pt(1200dpi) 눈금에 맞춰 찍는다. 원본과 겹쳐 볼 때만 켠다
+//   #show: set_grid     평가원, 한글 간격에만 듣는다
+#let _grid = state("pjh_eqgrid", none)
+#let set_grid(step: 0.06pt, origin: (0pt, 0pt), body) = { _grid.update((step, ..origin)); body; _grid.update(none) }
+#let _snap(v, q, o) = calc.round((v - o) / q) * q + o
+// 평가원, 한글 간격: 엔진이 돌려준 글자(g), 줄(r), 빗줄(l) 을 제자리에 놓는다. 좌표는 em, 줄의 y는 가운데
+#let _draw_hwp(out, face, extra: 0, grid: none) = {
+  let rows = str(out).split("\n")
+  let (w, u, d) = rows.at(0).split(" ").slice(0, 3).map(float)
+  // at(x, y): 식의 왼쪽 끝과 기준선에서 잰 자리(em)를 상자 안 자리로 바꾼다
+  let body(at) = for s in rows.slice(1) {
+    let a = s.split(" ")
+    let kind = a.at(0)
+    if kind == "g" {
+      let (x, y, sx, sy, k) = a.slice(2, 7).map(float)
+      let t = text(font: face, size: 1em * sx, top-edge: "baseline", bottom-edge: "baseline", features: (:), stroke: if extra > 0 { extra * 1em / sx + text.fill } else { none }, str.from-unicode(int(a.at(1))))
+      if calc.abs(sy / sx - 1) > 0.0001 { t = scale(x: 100%, y: sy / sx * 100%, origin: left + top, t) }
+      if k != 0 { t = skew(ax: -calc.atan(k), origin: left + top, t) }
+      let put(dx) = { let (px, py) = at(x + dx, y); place(top + left, dx: px, dy: py, t) }
+      put(0)
+      if a.len() > 7 { put(sx * 0.02) }            // 굵게: 한/글처럼 조금 밀어 한 번 더 찍는다
+    } else if kind == "r" {
+      let (x, y, rw, h) = a.slice(1, 5).map(float)
+      let b = h * 15.0854                                // 한/글의 가로줄은 글자라서 그 글자의 기준선이 눈금에 놓인다
+      let (px, py) = at(x, y - b)
+      place(top + left, dx: px, dy: py - (b + h / 2) * 1em, rect(width: rw * 1em, height: h * 1em, fill: text.fill, stroke: none))
+    } else if kind == "l" {
+      let (x1, y1, x2, y2, h) = a.slice(1, 6).map(float)
+      place(top + left, line(start: (x1 * 1em, (u - y1) * 1em), end: (x2 * 1em, (u - y2) * 1em), stroke: h * 1em + text.fill))
+    }
+  }
+  box(width: w * 1em, height: (u + d) * 1em, baseline: d * 1em, if grid == none { body((x, y) => (x * 1em, (u - y) * 1em)) } else { place(top + left, context {
+    let p = here().position()
+    let (q, ox, oy) = grid
+    let e = 1em.to-absolute()
+    body((x, y) => (_snap(p.x + x * e, q, ox) - p.x, _snap(p.y + (u - y) * e, q, oy) - p.y))
+  }) })
+}
+// 한/글은 글자 크기마다 픽셀에 맞춘 폭이 달라서, 지금 글자 크기를 엔진에 알려 준다
+#let _layout_hwp(src, face, extra, size, fn) = context {
+  let pt = size.to-absolute()
+  set text(size: pt, tracking: 0pt, weight: 400, style: "normal")
+  let out = fn(bytes(str(int(calc.round(pt / 0.01pt)))), bytes(src))
+  context _draw_hwp(out, face, extra: extra, grid: _grid.get())
+}
+#let _src(s) = if type(s) == str { s } else { s.text }
+#let _pick(gap, even, kice, hwp) = {
+  let t = ("고른": even, "평가원": kice, "한글": hwp)
+  if gap not in t { panic("수식 간격은 " + t.keys().join(", ") + " 가운데 하나입니다: " + repr(gap)) }
+  t.at(gap)
+}
+#let _run(src, face, extra, size, gap, even, kice, hwp) = (if gap == "고른" { _layout } else { _layout_hwp })(_src(src), face, extra, size, _pick(gap, even, kice, hwp))
+// 한/글 스크립트. 쓴 그대로 읽는다
+#let math_hwp(src, face: font_stack, extra: 0, size: 1em, gap: "한글") = _run(src, face, extra, size, gap, _wasm.math_air, _wasm.raw_kice, _wasm.math_pt)
+// LaTeX
+#let math_tex(src, face: font_stack, extra: 0, size: 1em, gap: cfg_gap) = _run(src, face, extra, size, gap, _wasm.tex, _wasm.tex_kice, _wasm.tex_pt)
+// 본문의 $...$에서 옮긴 스크립트
+#let math_any(src, face: font_stack, extra: 0, size: 1em, gap: cfg_gap) = _run(src, face, extra, size, gap, _wasm.math_air, _wasm.any_kice, _wasm.any_pt)
+#let tex_to_hwp(src, gap: "한글") = str((if gap == "평가원" { _wasm.tex_script_kice } else { _wasm.tex_script })(bytes(_src(src))))
 
 // ── 글자꼴: 한/글 엔진과 Typst 조판에서 모두 통한다 ──
 #let _alpha = (
@@ -209,12 +270,12 @@
   let s = to_hwp(it.body)
   if s == none { none } else if it.body.func() == _seq and it.body.children.any(x => x.func() == linebreak) { "eqalign {" + s + "}" } else if it.body.func() == _seq and it.body.children.any(x => x.func() == _align) { s.replace("&", "") } else { s }
 }
-#let show_hwpeq(body, face: font_stack, extra: 0, size: 1em) = {
+#let show_hwpeq(body, face: font_stack, extra: 0, size: 1em, gap: cfg_gap) = {
   show math.equation: it => {
     let s = to_script(it)
     if s == none { it }
-    else if it.block { block(width: 100%, align(center, math_hwp(s, face: face, extra: extra, size: size, air: true))) }
-    else { math_hwp(s, face: face, extra: extra, size: size, air: true) }
+    else if it.block { block(width: 100%, align(center, math_any(s, face: face, extra: extra, size: size, gap: gap))) }
+    else { math_any(s, face: face, extra: extra, size: size, gap: gap) }
   }
   body
 }

@@ -1,4 +1,4 @@
-// PJH 디자인 시스템 v4.5 - 바탕
+// PJH 디자인 시스템 v5.0 - 바탕
 // 모든 문서가 함께 쓰는 모양과 규칙만 있다. 머리 이름처럼 문서마다 다른 것은 자식 파일이 정한다
 //   pjh.typ → pjh_hdout.typ (유인물) → 원고
 //
@@ -11,4 +11,4 @@
 #import "src/diag.typ": diag_rel, diag_flow, diag_tree, diag_nest, diag_plot
 #import "src/tabl.typ": tabl_cmpr, tabl_clue
 #import "src/text.typ": text_small, text_mark, text_orig, text_num
-#import "src/hwpeq.typ": math_tex, math_hwp, bb, cal, scr, frak, sans, mono, bold, upright, italic
+#import "src/hwpeq.typ": math_tex, math_hwp, tex_to_hwp, bb, cal, scr, frak, sans, mono, bold, upright, italic

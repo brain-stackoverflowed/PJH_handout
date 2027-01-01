@@ -6,7 +6,7 @@
 #import "text.typ": *
 #import "layout.typ": *
 
-#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
+#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, mathgap: cfg_gap, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
   let font_val = get_font(mathfont)
   let sheet = paper_table.at(paper, default: none)
   if sheet == none { panic("paper는 A4, B5, A5 가운데 하나입니다") }
@@ -45,7 +45,7 @@
   // 수식 뒤에는 len_eq만큼 틈을 두고, 문장 부호가 바로 붙으면 그 틈을 거둔다
   show regex("^[,.:;!?)\]]"): it => context { if st_eq.get() { sym.wj; h(-len_eq) }; st_eq.update(false); it }
   show strong: it => { st_eq.update(false); text(weight: 700, it.body); sym.wj }
-  show: set_math.with(font_val)
+  show: set_math.with(font_val, gap: mathgap)
   show math.equation.where(block: false): it => { it; sym.wj; box(width: len_eq); sym.wj; st_eq.update(true) }
   show heading.where(level: 1): show_h1
   show heading.where(level: 2): show_h2

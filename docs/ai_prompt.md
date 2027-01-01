@@ -17,7 +17,7 @@
 
 판형을 바꿀 때만 `paper: "B5"` 또는 `"A5"`를 더한다. 기본은 A4다.
 본문 속 숫자는 자동으로 수식 서체가 된다. `$ $`로 감싸지 않아도 된다. 국어, 사회 과목은 `digits: "body"`을 더한다.
-수식 서체는 사용자가 정한다. 사용자가 이름을 말했을 때만 `mathfont: "hwp_thin"`처럼 더한다. 쓸 수 있는 이름은 open(기본값), hwp_thin, ncm, ncm_bold, times다.
+수식 서체는 사용자가 정한다. 사용자가 이름을 말했을 때만 `mathfont: "hwp_thin"`처럼 더한다. 쓸 수 있는 이름은 open(기본값), hwp_thin, ncm, ncm_bold, times다. 수식 간격도 사용자가 말했을 때만 `mathgap: "평가원"` 또는 `"한글"`을 더한다.
 </start>
 
 <naming>

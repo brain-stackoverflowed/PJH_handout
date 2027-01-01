@@ -1,4 +1,4 @@
-// PJH 유인물 v4.5 - pjh.typ의 자식
+// PJH 유인물 v5.0 - pjh.typ의 자식
 //   #import "/pjh_hdout.typ": *
 //   #show: page_hdout.with(subject: "대수", unit: "1. 지수함수와 로그함수")
 //
@@ -45,7 +45,7 @@
   let a = goals.pos()
   let n = heads.filter(h => h.level == 2).len()
   // 첫 조판에서는 제목을 아직 찾지 못해 0개로 나온다
-  if n > 0 and n != a.len() { panic("학습 목표는 " + str(a.len()) + "개, 소주제는 " + str(n) + "개입니다") }
+  if n > 0 and n != a.len() {panic("학습 목표는 " + str(a.len()) + "개, 소주제는 " + str(n) + "개입니다")}
   let i = 0
   make_wide({
     make_row(9mm, wid, text_small[소주제], [], text_small[학습 목표], [], text_small[확인])
