@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\5.0.0\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/5.0.0/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/5.0.0/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\5.0.1\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/5.0.1/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/5.0.1/` |
 
 ```typ
-#import "@local/pjh-handout:5.0.0": *
+#import "@local/pjh-handout:5.0.1": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 

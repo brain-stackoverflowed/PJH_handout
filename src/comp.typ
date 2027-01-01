@@ -33,8 +33,9 @@
 //   sep    false면 단계 사이의 회색 선을 저절로 긋지 않는다. 선은 #comp_line으로 넣는다
 //   fill   true면 박스 전체를 회색 바탕으로 한다. 일부만 칠할 때는 본문에서 #comp_fill[…]
 //   cond_head  조건 앞에 붙는 말
+//   note   이름 아래에 다는 작은 노트. 왼쪽 칸에는 이름과 노트만 온다. 조건은 본문의 첫 줄에 놓인다
 //   칸     [본문] / [이름][본문] / [이름][조건][본문]
-#let comp_box(head, kind: "solid", num: false, sep: true, cond_head: auto, fill: false, pad_y: auto, ..args) = {
+#let comp_box(head, kind: "solid", num: false, sep: true, cond_head: auto, fill: false, pad_y: auto, note: none, ..args) = {
   if type(head) != str { panic("comp_box의 첫 칸은 머리 이름입니다: #comp_box(\"정리\")[이름][본문]") }
   if kind not in ("solid", "gray", "line") { panic("kind는 solid, gray, line 가운데 하나입니다") }
   let a = args.pos()
@@ -45,18 +46,18 @@
   let body = a.last()
   let name = if a.len() > 1 { a.at(0) }
   let cond = if a.len() > 2 { a.at(1) }
-  let inner = { set par(spacing: len_in); make_rows(body, sep: sep, pad_y: pad_y) }
+  let cond_row = if cond != none { block(above: 0pt, below: 0pt, width: 100%, text_small(fmt_lead(text(weight: 600, if cond_head == auto { get_word("cond") } else { cond_head }), fmt_oneline(cond)))) }
+  let inner = { set par(spacing: len_in); cond_row; make_rows(body, sep: sep, pad_y: pad_y) }
   // 반 쪽보다 길면 쪽을 넘어 이어진다
   let split = () => measure(block(width: len_body, inner)).height > st_conf.get().page_h / 2
   make_block(slot: "wide", split: split, { if num { cnt.step() }; context {
     let s = st_conf.get()
     let clr = if kind == "gray" { clr_sub } else { s.accent }
-    let cond_txt = if cond != none { text_small(fmt_lead(text(weight: 600, if cond_head == auto { get_word("cond") } else { cond_head }), cond)) }
     pad(left: -get_left(s), block(width: 100%, above: 0pt, below: 0pt, fill: if fill { clr_fill }, outset: (left: if fill { len_fill } else { 0pt }), {
       draw_rule(thk_box, clr)
       make_side(
-        stack(make_label(kind, tag), ..if not s.stacked { (if name != none { v(len_in); block(width: 100%, text(weight: 700, name)) }, if cond != none { v(len_in); block(width: 100%, cond_txt) }, if name != none { v(1.5mm) }) }),
-        row: (text(weight: 700, fmt_oneline(name)), fmt_oneline(cond_txt)), inner)
+        stack(make_label(kind, tag), ..if not s.stacked { (if name != none { v(len_in); block(width: 100%, text(weight: 700, name)) }, if note != none { v(1.5mm); block(width: 100%, text_small(note)) }, if name != none { v(1.5mm) }) }),
+        row: (text(weight: 700, fmt_oneline(name)), if note != none { text_small(fmt_oneline(note)) }), inner)
       draw_rule(thk_box, clr, at: bottom)
     }))
   } })
@@ -67,14 +68,14 @@
   pad(left: -get_left(s), make_side(make_label("dark", head), body))
 })
 // 문제 박스와 그 아래의 해설
-#let comp_solv(head, sol_head: auto, uses_head: auto, uses: none, src, prob, expl) = {
+#let comp_solv(head, sol_head: auto, uses_head: auto, uses: none, note: none, src, prob, expl) = {
   metadata((pjh: "wide"))
   let is_steps = get_parts(expl).any(x => x.func() == terms.item)
   context {
     let is_tall = measure(block(width: len_body, { prob; make_rows(edge: false, expl) })).height > st_conf.get().page_h / 2
     block(above: par.spacing, below: par.spacing, breakable: is_tall, width: 100%, {
     set par(spacing: len_in)
-    comp_box(head, kind: "line", num: true, pad_y: len_in, src, prob)
+    comp_box(head, kind: "line", num: true, pad_y: len_in, note: note, src, prob)
     block(above: len_in, width: 100%, context {
       let s = st_conf.get()
       let name = text_key(if sol_head == auto { get_word("sol") } else { sol_head })
