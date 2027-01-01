@@ -47,7 +47,11 @@
   let name = if a.len() > 1 { a.at(0) }
   let cond = if a.len() > 2 { a.at(1) }
   let cond_row = if cond != none { block(above: 0pt, below: 0pt, width: 100%, text_small(fmt_lead(text(weight: 600, if cond_head == auto { get_word("cond") } else { cond_head }), fmt_oneline(cond)))) }
-  let inner = { set par(spacing: len_in); cond_row; make_rows(body, sep: sep, pad_y: pad_y) }
+  // 조건은 머리와, 그 아래의 첫 항목은 이름과 글줄을 맞춘다. 좁은 판형에서는 이름이 위에 있으므로 그대로 둔다
+  //   0보다 작으면 항목을, 크면 이름을 그만큼 내린다
+  let get_shift() = if cond == none or name == none or st_conf.get().stacked { 0mm } else { let d = get_lead(body); if d in (none, 0mm) { 0mm } else { d - len_in } }
+  let rows = make_rows(body, sep: sep, pad_y: pad_y)
+  let inner = { set par(spacing: len_in); cond_row; context { let d = get_shift(); if d < 0mm { block(above: 0pt, below: 0pt, height: -d) } }; rows }
   // 반 쪽보다 길면 쪽을 넘어 이어진다
   let split = () => measure(block(width: len_body, inner)).height > st_conf.get().page_h / 2
   make_block(slot: "wide", split: split, { if num { cnt.step() }; context {
@@ -56,7 +60,7 @@
     pad(left: -get_left(s), block(width: 100%, above: 0pt, below: 0pt, fill: if fill { clr_fill }, outset: (left: if fill { len_fill } else { 0pt }), {
       draw_rule(thk_box, clr)
       make_side(
-        stack(make_label(kind, tag), ..if not s.stacked { (if name != none { v(len_in); block(width: 100%, text(weight: 700, name)) }, if note != none { v(1.5mm); block(width: 100%, text_small(note)) }, if name != none { v(1.5mm) }) }),
+        stack(make_label(kind, tag), ..if not s.stacked { (if name != none { v(len_in + calc.max(0mm, get_shift())); block(width: 100%, text(weight: 700, name)) }, if note != none { v(1.5mm); block(width: 100%, text_small(note)) }, if name != none { v(1.5mm) }) }),
         row: (text(weight: 700, fmt_oneline(name)), if note != none { text_small(fmt_oneline(note)) }), inner)
       draw_rule(thk_box, clr, at: bottom)
     }))

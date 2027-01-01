@@ -53,12 +53,12 @@ typst watch --root . --font-path fonts start.typ      # 저장할 때마다 다�
 
 | 운영체제 | 경로 |
 |---|---|
-| Windows | `%APPDATA%\typst\packages\local\pjh-handout\5.0.1\` |
-| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/5.0.1/` |
-| Linux | `~/.local/share/typst/packages/local/pjh-handout/5.0.1/` |
+| Windows | `%APPDATA%\typst\packages\local\pjh-handout\5.0.2\` |
+| macOS | `~/Library/Application Support/typst/packages/local/pjh-handout/5.0.2/` |
+| Linux | `~/.local/share/typst/packages/local/pjh-handout/5.0.2/` |
 
 ```typ
-#import "@local/pjh-handout:5.0.1": *
+#import "@local/pjh-handout:5.0.2": *
 #show: page_hdout.with(subject: "한국사", unit: "2. 삼국의 발전")
 ```
 
@@ -1932,7 +1932,7 @@ $partial f$, $nabla times F$, $RR$, $hat(x)$, $forall epsilon > 0$
 
 | 명령어 | 옵션과 설명 |
 |---|---|
-| `page_hdout` `page_note` | 원고 맨 앞의 `#show:`에 사용. `subject=""` `unit=""` `paper="A4"` `logo` `digits` `mathfont` `mathgap` `accent` `ink` `lang="ko"` `strict=false` |
+| `page_hdout` `page_note` | 원고 맨 앞의 `#show:`에 사용. `subject=""` `unit=""` `paper="A4"` `logo` `digits` `mathfont` `mathgap` `head="옆"` `accent` `ink` `lang="ko"` `strict=false` |
 | `page_cover("01", [제목], [설명])` | 포인트 색 표지 한 쪽 |
 | `page_break` | 새 쪽에서 시작 |
 | `page_split[왼쪽][오른쪽]` | 폭 55mm의 2단 배치 |

@@ -77,7 +77,7 @@
   let s = st_conf.get()
   let past = query(selector(heading.where(level: 2)).before(here()))
   let memo = block(width: len_head, text_small(note))
-  let y = if past.len() > 0 { measure(block(width: len_head, show_h2(past.last()))).height } else { 0mm } + 1.5mm
+  let y = if s.head == "위" { 0mm } else if past.len() > 0 { measure(block(width: len_head, show_h2(past.last()))).height } else { 0mm } + 1.5mm
   if s.stacked { memo; body } else {
     place(top + left, dx: -s.body_x, dy: y, memo)
     grid(columns: (0pt, 1fr), box(width: 0pt, height: y + measure(memo).height), { set par(spacing: len_in); body })

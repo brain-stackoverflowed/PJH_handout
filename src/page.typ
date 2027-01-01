@@ -6,14 +6,15 @@
 #import "text.typ": *
 #import "layout.typ": *
 
-#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, mathgap: cfg_gap, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
+#let page_base(subject: "", unit: "", paper: "A4", logo: cfg_logo, digits: "body", mathfont: font_default, mathgap: cfg_gap, head: cfg_head, accent: cfg_accent, ink: cfg_ink, lang: "ko", strict: false, new_page: false, body) = {
   let font_val = get_font(mathfont)
   let sheet = paper_table.at(paper, default: none)
   if sheet == none { panic("paper는 A4, B5, A5 가운데 하나입니다") }
+  if head not in ("옆", "위") { panic("head는 \"옆\", \"위\" 가운데 하나입니다") }
   let page_w = sheet.cols * (len_col + len_unit) - len_unit
   let margin_x = (sheet.wid - page_w) / 2
   let stacked = sheet.cols < 7
-  let s = (page_w: page_w, margin_x: margin_x, stacked: stacked, body_x: if stacked { page_w - len_body } else { len_head + len_unit }, accent: accent, ink: ink, page_h: calc.floor((sheet.hgt - 69mm) / len_line) * len_line, logo: logo, lang: lang, strict: strict)
+  let s = (page_w: page_w, margin_x: margin_x, stacked: stacked, body_x: if stacked { page_w - len_body } else { len_head + len_unit }, accent: accent, ink: ink, page_h: calc.floor((sheet.hgt - 69mm) / len_line) * len_line, logo: logo, lang: lang, strict: strict, head: head)
   let page_h = calc.floor((sheet.hgt - 69mm) / len_line) * len_line
   set document(title: unit)
   set page(width: sheet.wid, height: sheet.hgt,
@@ -82,7 +83,12 @@
   })
 } }
 #let page_break = pagebreak(weak: true)
-#let page_split(lft, rgt) = make_block({
+#let page_split(lft, rgt) = make_block(split_of: (lft, rgt), {
   let has_img = get_parts(lft).any(x => x.func() == image) or get_parts(lft).filter(x => x != [ ] and x.func() != parbreak).all(x => x.func() != enum.item and x.func() != text)
-  block(above: 0pt, below: 0pt, inset: if has_img { (top: len_in) } else { (y: 1.5mm) }, grid(columns: (55mm, 55mm), column-gutter: len_unit * 2, lft, rgt))
+  block(above: 0pt, below: 0pt, inset: if has_img { (top: len_in) } else { (y: 1.5mm) }, context {
+    // 두 칸의 첫 항목은 글줄을 맞춘다
+    let (a, b) = (get_lead(lft), get_lead(rgt))
+    let gap = if has_img or a == none or b == none { 0mm } else { a - b }
+    grid(columns: (55mm, 55mm), column-gutter: len_unit * 2, pad(top: calc.max(0mm, -gap), lft), pad(top: calc.max(0mm, gap), rgt))
+  })
 })

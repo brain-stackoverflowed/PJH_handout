@@ -28,9 +28,10 @@
     }
   }
   let badge = if mark != none { h(2.5mm); box(baseline: -0.6mm, height: 4.2mm, stroke: thk_box + s.accent, inset: (x: 1.5mm), text(..fmt_line(8pt, lead: 4.2mm), fill: s.ink, mark.value.mark)) }
-  text(..fmt_line(12pt), weight: 700, {
-    if num != none { text(fill: s.accent, num + badge); if s.stacked { h(2.5mm) } else { linebreak() } }
-    if s.stacked { fmt_oneline(name) } else { name }
+  let is_line = s.stacked or s.head == "위"      // 번호와 이름을 한 줄에
+  text(..fmt_line(if s.head == "위" { 14pt } else { 12pt }), weight: 700, {
+    if num != none { text(fill: s.accent, num + badge); if is_line { h(2.5mm) } else { linebreak() } }
+    if is_line { fmt_oneline(name) } else { name }
   })
 }
 // 본문 자리에 들어가는 작은 제목
@@ -39,12 +40,14 @@
 #let make_head(gap_up, title, body) = context {
   let s = st_conf.get()
   let lft = s.body_x
-  let is_wide = not s.stacked and measure(title).width > len_head + 0.2mm and get_core(title).depth == 1
+  let is_top = s.head == "위" and get_core(title).depth == 2
+  let is_wide = not s.stacked and not is_top and measure(title).width > len_head + 0.2mm and get_core(title).depth == 1
+  let gap_up = if is_top and gap_up == len_sect { len_gap * 1.5 } else { gap_up }
   if body == none {
     block(above: gap_up, below: 0pt, sticky: true, width: 100%, pad(left: -lft, title))
-  } else if s.stacked or is_wide {
+  } else if s.stacked or is_wide or is_top {
     block(above: gap_up, below: 0pt, sticky: true, width: 100%, pad(left: -lft, title))
-    block(above: if is_wide { len_gap } else { len_in }, below: 0pt, width: 100%, body)
+    block(above: if is_wide { len_gap } else if is_top and measure(title).width < lft { 0mm } else { len_in }, below: 0pt, width: 100%, body)
   } else {
     block(above: gap_up, below: 0pt, width: 100%, pad(left: -lft, grid(columns: (len_head, len_body), column-gutter: len_unit, title, body)))
   }
@@ -107,13 +110,30 @@
 #let fmt_bigfrac(c) = fmt_case(c)
 #let fmt_bigeq(c) = if c.func() == math.cases { math.cases(gap: 0.55em, ..c.children.map(fmt_bigfrac)) } else if c.has("children") { c.children.map(fmt_bigeq).join() } else { c }
 #let set_bigeq(b) = get_parts(b).map(x => if x.func() == math.equation { math.equation(block: false, math.display(fmt_bigeq(x.body))) } else { x }).join()
-#let make_eqrow(num, eq) = context {
+#let get_eqrow(eq) = {
   let big = math.equation(block: false, math.display(fmt_bigeq(eq.body)))
   let h = measure(big).height
   let min_h = if has_supfrac(eq.body) and h > 9mm { calc.max(12mm, h + len_in) } else if h > 13mm { 0mm } else if h > 6.2mm { 12mm } else { 9mm }
   // 번호는 식의 글줄 가운데에 맞춘다
   let drops = { let down = measure(box({ box(height: 60pt, width: 0pt); big })).height - 60pt; (h - 2 * down) / 2 - 3.5pt }
-  make_row(min_h, (len_unit, auto), move(dy: drops, num), big)
+  (big: big, min_h: min_h, drops: drops, lead: (calc.max(h, min_h) - len_line) / 2 + drops)
+}
+#let make_eqrow(num, eq) = context { let r = get_eqrow(eq); make_row(r.min_h, (len_unit, auto), move(dy: r.drops, num), r.big) }
+// 본문의 윗변에서 첫 항목의 글줄 상자까지의 거리. 첫 내용이 항목이 아니면 none
+#let get_lead(b) = {
+  let a = get_parts(b).filter(x => x != [ ] and x.func() != parbreak)
+  if a.len() == 0 { return none }
+  let x = a.at(0)
+  if get_slot(x) != none {
+    let two = x.children.at(0).value.at("split_of", default: none)
+    if two == none { return none }
+    let t = two.map(get_lead)
+    return if none in t { none } else { 1.5mm + calc.max(..t) }
+  }
+  if x.func() != enum.item { return none }
+  let n = a.position(y => y.func() != enum.item)
+  let items = if n == none { a } else { a.slice(0, n) }
+  if items.all(y => is_eq(y.body)) { get_eqrow(split_eq(x.body).at(0)).lead } else { 0mm }
 }
 // 항목 속에 다시 목록이 오면 사이를 벌리지 않는다
 #let fmt_item(b) = if get_parts(b).any(x => x.func() in (list.item, enum.item)) { set par(spacing: 0pt); b } else { b }

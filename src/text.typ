@@ -72,8 +72,9 @@
 #let make_row(min_h, ncol, ..cells) = block(above: 0pt, below: 0pt, grid(
   columns: (0pt, ..ncol), align: horizon, box(width: 0pt, height: min_h), ..cells))
 // 컴포넌트의 겉. slot은 "body"(본문 자리에만)와 "wide"(제목 자리부터)
-#let make_block(slot: "body", split: false, body) = {
-  metadata((pjh: slot))
+//   split_of  두 칸으로 나눈 것이면 그 두 칸. 박스가 첫 항목의 높이를 잴 때 읽는다
+#let make_block(slot: "body", split: false, split_of: none, body) = {
+  metadata((pjh: slot, split_of: split_of))
   context block(above: par.spacing, below: par.spacing, breakable: if type(split) == function { split() } else { split }, width: 100%, body)
 }
 // 제목 자리까지 넓힌 칸. 전체 폭을 쓰는 표가 쓴다
